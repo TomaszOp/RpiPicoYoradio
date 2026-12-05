@@ -1,0 +1,21 @@
+{
+  "name": "pico_compat",
+  "version": "0.1.0",
+  "description": "Warstwa zgodności ESP32 -> RP2350 (arduino-pico + FreeRTOS SMP) dla yoRadio",
+  "keywords": "yoradio, rp2350, esp32, compat, freertos",
+  "license": "GPL-3.0-or-later",
+  "frameworks": "arduino",
+  "platforms": "raspberrypi",
+  "build": {
+    "srcDir": "src",
+    "includeDir": "src",
+    "libLDFMode": "deep+"
+  },
+  "dependencies": [
+    {
+      "owner": "robtillaart",
+      "name": "I2C_EEPROM",
+      "version": "1.9.4"
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+.pio/
+# dane sieci (opcjonalne, wzór: ../06_wifi_time/src/secrets.h.example) – nigdy do repozytorium
+src/secrets.h

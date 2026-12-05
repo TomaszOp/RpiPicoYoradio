@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>yoRadio Pico – test 08</title>
+<style>
+  body { font-family: sans-serif; margin: 16px; max-width: 640px; }
+  .row { margin: 8px 0; }
+  button { font-size: 1rem; padding: 6px 12px; margin-right: 6px; }
+  #log { font-family: monospace; font-size: 0.85rem; white-space: pre-wrap; background: #f2f2f2; padding: 8px; height: 220px; overflow-y: auto; }
+  .ok { color: #070; } .bad { color: #a00; }
+</style>
+</head>
+<body>
+<h1>yoRadio Pico – test serwera (etap 08)</h1>
+<div class="row">WebSocket: <span id="ws" class="bad">rozłączony</span> | wiadomości: <span id="cnt">0</span></div>
+<div class="row" id="state">–</div>
+<div class="row">
+  <button onclick="send('vol-')">Głośność −</button>
+  <button onclick="send('vol+')">Głośność +</button>
+  <button onclick="send('next')">Następna stacja</button>
+</div>
+<div class="row">
+  <form method="POST" action="/upload" enctype="multipart/form-data">
+    Upload do LittleFS (/upload): <input type="file" name="f"> <button type="submit">Wyślij</button>
+  </form>
+</div>
+<div id="log"></div>
+<script>
+let ws, cnt = 0;
+function log(t) { const l = document.getElementById('log'); l.textContent += t + '\n'; l.scrollTop = l.scrollHeight; }
+function send(c) { if (ws && ws.readyState === 1) { ws.send(c); log('> ' + c); } }
+function connect() {
+  ws = new WebSocket('ws://' + location.host + '/ws');
+  ws.onopen = () => { const e = document.getElementById('ws'); e.textContent = 'połączony'; e.className = 'ok'; };
+  ws.onclose = () => { const e = document.getElementById('ws'); e.textContent = 'rozłączony'; e.className = 'bad'; setTimeout(connect, 2000); };
+  ws.onmessage = (m) => {
+    cnt++; document.getElementById('cnt').textContent = cnt;
+    try { const s = JSON.parse(m.data); document.getElementById('state').textContent =
+      `${s.station} | ${s.title} | bufor ${s.buf}% | heap ${s.heap} B | klienci WS ${s.clients} | czas ${s.t} s`; }
+    catch (e) { log('< ' + m.data); }
+  };
+}
+connect();
+</script>
+</body>
+</html>

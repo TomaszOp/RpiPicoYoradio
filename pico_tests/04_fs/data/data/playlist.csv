@@ -1,0 +1,5 @@
+Stacja testowa 1	http://stream1.example.com:8000/live.mp3	0	
+Stacja testowa 2	https://stream2.example.com/aac64	0	
+Łódź Test Radio	http://stream3.example.com/radio.m3u	2	
+Stacja testowa 4	http://stream4.example.com:8080/listen.pls	-1	
+Stacja testowa 5	http://stream5.example.com/live.aac	0	

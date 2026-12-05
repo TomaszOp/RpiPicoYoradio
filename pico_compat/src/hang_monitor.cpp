@@ -1,0 +1,243 @@
+// Diagnostyka zawieszeń (yoRadio test 11b: Pico przestaje odpowiadać przy szybkim przełączaniu stacji).
+// Włączana flagą -DPICO_HANG_MONITOR=1 (YORADIO_PICO2W/platformio.ini); bez niej plik jest pusty.
+//
+// Zadanie „hangmon” na rdzeniu 1 co 500 ms:
+//   1. zapisuje stan do rejestrów scratch watchdoga (przetrwają reset watchdoga),
+//   2. karmi sprzętowy watchdog (8 s),
+//   3. gdy zadanie loop() („CORE0”) nie dostało procesora od 5 s – wypisuje raport: stan, priorytet, czas CPU
+//      i wolny stos wszystkich zadań oraz stan pico_audio (picoHangReport()).
+// Gdy samo hangmon stanie (rdzeń 1 zablokowany, wyłączone przerwania albo zablokowany Serial w czasie raportu),
+// watchdog restartuje Pico, a po starcie wypisywany jest zapisany stan sprzed restartu.
+// Test 11b: po zawieszeniu nie było ani raportu, ani restartu – rdzeń 1 działał (watchdog karmiony), ale USB nie
+// wysyłało (prawdopodobnie rdzeń 0 stoi z wyłączonymi przerwaniami). Dlatego raport jest najpierw zapisywany w RAM,
+// który przetrwa restart (__uninitialized_ram), a gdy loop() stoi 20 s, hangmon sam restartuje Pico
+// (watchdog_reboot) i po starcie wypisuje zapisany raport.
+#if defined(PICO_HANG_MONITOR) && PICO_HANG_MONITOR
+
+#include <Arduino.h>
+#include <FreeRTOS.h>
+#include <hardware/watchdog.h>
+#include <task.h>
+#include <pico/platform.h>
+#include <stdarg.h>
+#include "serial_compat.h" // konsola bez blokowania
+
+// pico_audio podaje własne wersje (słabe domyślne tutaj)
+extern "C" __attribute__((weak)) const char* picoHangNetPhase() { return nullptr; }
+typedef void (*PicoHangPrintf)(const char* fmt, ...);
+extern "C" __attribute__((weak)) void picoHangReport(PicoHangPrintf) {}
+
+namespace {
+
+const uint32_t MAGIC = 0x484E4731; // "HNG1"
+const uint32_t TICK_MS = 500;
+const uint32_t STALL_MS = 5000;
+const uint32_t REPORT_EVERY_MS = 30000;
+const uint32_t REBOOT_AFTER_MS = 20000; // loop() bez procesora tak długo -> restart z raportem
+const uint32_t REPORT_MAGIC = 0x52505431; // "RPT1"
+const int MAX_TASKS = 32;
+
+TaskHandle_t g_hangTask = nullptr;
+// Raport w RAM, którego start programu nie zeruje (przetrwa restart przez watchdog)
+static uint32_t __uninitialized_ram(g_rptMagic);
+static char __uninitialized_ram(g_rpt)[3072];
+size_t g_rptLen = 0;
+
+void rptAdd(const char* fmt, ...) {
+    if (g_rptLen >= sizeof(g_rpt) - 1) { return; }
+    va_list ap;
+    va_start(ap, fmt);
+    int n = vsnprintf(g_rpt + g_rptLen, sizeof(g_rpt) - g_rptLen, fmt, ap);
+    va_end(ap);
+    if (n > 0) { g_rptLen = min(g_rptLen + (size_t)n, sizeof(g_rpt) - 1); }
+}
+TaskStatus_t g_st[MAX_TASKS];
+uint32_t g_prevNum[MAX_TASKS];
+configRUN_TIME_COUNTER_TYPE g_prevRun[MAX_TASKS];
+int g_prevCount = 0;
+
+char stateChar(eTaskState s) {
+    switch (s) {
+        case eRunning: return 'R';
+        case eReady: return 'G'; // gotowe, czeka na procesor
+        case eBlocked: return 'B';
+        case eSuspended: return 'S';
+        case eDeleted: return 'D';
+        default: return '?';
+    }
+}
+
+// Błąd procesora (HardFault): miejsce błędu zapisane w RAM przetrwającym restart, potem restart.
+// Adresy PC/LR -> linia kodu: arm-none-eabi-addr2line -e .pio/build/<env>/firmware.elf -f -C <adres>
+struct FaultInfo {
+    uint32_t magic, core, pc, lr, psr, cfsr, hfsr, bfar, mmfar, sp;
+    char task[16];
+};
+const uint32_t FAULT_MAGIC = 0x46414C54; // "FALT"
+static FaultInfo __uninitialized_ram(g_fault);
+
+void printPrevious() {
+    if (!watchdog_caused_reboot()) {
+        g_rptMagic = 0;
+        g_fault.magic = 0;
+        return;
+    }
+    if (g_fault.magic == FAULT_MAGIC) {
+        g_fault.task[sizeof(g_fault.task) - 1] = 0;
+        picoSerial.printf("\n[hangmon] RESTART PO BŁĘDZIE PROCESORA (HardFault) na rdzeniu %lu, zadanie „%s”:\n"
+                      "  PC=0x%08lx LR=0x%08lx PSR=0x%08lx SP=0x%08lx\n  CFSR=0x%08lx HFSR=0x%08lx BFAR=0x%08lx MMFAR=0x%08lx\n",
+                      (unsigned long)g_fault.core, g_fault.task, (unsigned long)g_fault.pc, (unsigned long)g_fault.lr,
+                      (unsigned long)g_fault.psr, (unsigned long)g_fault.sp, (unsigned long)g_fault.cfsr, (unsigned long)g_fault.hfsr,
+                      (unsigned long)g_fault.bfar, (unsigned long)g_fault.mmfar);
+        g_fault.magic = 0;
+    }
+    // Linia „RESTART PRZEZ WATCHDOG” tylko po prawdziwym upływie czasu watchdoga. Zwykły restart (ESP.restart() ->
+    // rp2040.reboot() = watchdog_reboot) też jest „przez watchdog”, ale nie jest zawieszeniem (test 11b: restart ze strony).
+    if (watchdog_hw->scratch[0] == MAGIC && watchdog_enable_caused_reboot()) {
+        const char* ph = (const char*)watchdog_hw->scratch[1]; // literał w pamięci flash, ten sam program
+        uint32_t up = watchdog_hw->scratch[2];
+        uint32_t stall = watchdog_hw->scratch[3] & 0x0FFFFFFF;
+        char st = "RGBSD???"[(watchdog_hw->scratch[3] >> 28) & 7];
+        picoSerial.printf("\n[hangmon] RESTART PRZEZ WATCHDOG: poprzedni start zawiesił się po %lu s; loop() bez procesora od %lu ms "
+                      "(stan %c); zadanie sieci audio: „%s”\n",
+                      (unsigned long)(up / 1000), (unsigned long)stall, st, ph ? ph : "-");
+        watchdog_hw->scratch[0] = 0;
+    }
+    if (g_rptMagic == REPORT_MAGIC) {
+        g_rpt[sizeof(g_rpt) - 1] = 0;
+        picoSerial.print("[hangmon] RAPORT SPRZED RESTARTU:\n");
+        picoSerial.print(g_rpt);
+        picoSerial.print("[hangmon] koniec raportu\n");
+        g_rptMagic = 0;
+    }
+}
+
+// Raport do bufora g_rpt (bez Serial – USB może nie działać)
+void buildReport(uint32_t stallMs, UBaseType_t n, configRUN_TIME_COUNTER_TYPE totalDelta) {
+    g_rptMagic = 0;
+    g_rptLen = 0;
+    g_rpt[0] = 0;
+    rptAdd("[hangmon] loop() nie dostaje procesora od %lu ms (czas od startu %lu s). Zadania (stan: R pracuje TERAZ na "
+           "rdzeniu, G gotowe/czeka na CPU, B zablokowane; CPU w ostatnich %lu ms):\n",
+           (unsigned long)stallMs, (unsigned long)(millis() / 1000), (unsigned long)TICK_MS);
+    for (UBaseType_t i = 0; i < n; i++) {
+        configRUN_TIME_COUNTER_TYPE d = g_st[i].ulRunTimeCounter;
+        for (int j = 0; j < g_prevCount; j++) {
+            if (g_prevNum[j] == g_st[i].xTaskNumber) {
+                d -= g_prevRun[j];
+                break;
+            }
+        }
+        unsigned pct = totalDelta ? (unsigned)((uint64_t)d * 100 / totalDelta) : 0;
+        rptAdd("  %-12s %c prio %2lu rdzenie %lx CPU %3u%% stos wolny %5lu B\n", g_st[i].pcTaskName, stateChar(g_st[i].eCurrentState),
+               (unsigned long)g_st[i].uxCurrentPriority, (unsigned long)g_st[i].uxCoreAffinityMask, pct,
+               (unsigned long)g_st[i].usStackHighWaterMark * 4);
+    }
+    rptAdd("  zapis flash (idle drugiego rdzenia): %d\n", (int)__otherCoreIdled);
+    picoHangReport(rptAdd);
+    g_rptMagic = REPORT_MAGIC;
+}
+
+void hangTask(void*) {
+    vTaskDelay(pdMS_TO_TICKS(1000));
+    // Po restarcie port USB (ttyACM) znika i monitor podłącza się ponownie dopiero po chwili (inaczej niż na ESP32
+    // z mostkiem USB-UART) – raport sprzed restartu wypisujemy, gdy terminal jest podłączony (czekanie do 20 s).
+    if (watchdog_caused_reboot()) {
+        for (int i = 0; i < 200 && !picoSerial; i++) { vTaskDelay(pdMS_TO_TICKS(100)); }
+        vTaskDelay(pdMS_TO_TICKS(500));
+    }
+    printPrevious();
+    // pause_on_debug = false: test 11b – po zawieszeniu przy Radio ZET nie było restartu; zablokowany rdzeń
+    // (lockup po błędzie) może liczyć się jako stan debug i wstrzymywać watchdog
+    watchdog_enable(8000, false);
+    TaskHandle_t loopTask = xTaskGetHandle("CORE0");
+    configRUN_TIME_COUNTER_TYPE lastLoopRun = 0, lastTotal = 0;
+    uint32_t loopIdleMs = 0, lastReport = 0;
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(TICK_MS));
+        configRUN_TIME_COUNTER_TYPE total = 0;
+        UBaseType_t n = uxTaskGetSystemState(g_st, MAX_TASKS, &total);
+        eTaskState loopState = eInvalid;
+        for (UBaseType_t i = 0; i < n; i++) {
+            if (g_st[i].xHandle != loopTask) { continue; }
+            loopState = g_st[i].eCurrentState;
+            if (g_st[i].ulRunTimeCounter == lastLoopRun) {
+                loopIdleMs += TICK_MS;
+            } else {
+                loopIdleMs = 0;
+                lastReport = 0;
+            }
+            lastLoopRun = g_st[i].ulRunTimeCounter;
+        }
+        // 1. stan do scratch (przed wypisywaniem – Serial może się zablokować)
+        watchdog_hw->scratch[1] = (uint32_t)picoHangNetPhase();
+        watchdog_hw->scratch[2] = millis();
+        watchdog_hw->scratch[3] = (min(loopIdleMs, (uint32_t)0x0FFFFFFF)) | ((uint32_t)(loopState & 7) << 28);
+        watchdog_hw->scratch[0] = MAGIC;
+        // 2. watchdog
+        watchdog_update();
+        // 3. raport
+        if (loopIdleMs >= STALL_MS && (lastReport == 0 || millis() - lastReport >= REPORT_EVERY_MS)) {
+            lastReport = millis();
+            buildReport(loopIdleMs, n, total - lastTotal);
+            picoSerial.print(g_rpt); // może nie dojść (USB) albo zablokować – raport i tak jest w RAM
+        }
+        if (loopIdleMs >= REBOOT_AFTER_MS) {
+            buildReport(loopIdleMs, n, total - lastTotal); // stan z ostatnich 500 ms
+            watchdog_reboot(0, 0, 10); // po starcie printPrevious() wypisze raport z RAM
+            for (;;) {}
+        }
+        for (UBaseType_t i = 0; i < n && i < (UBaseType_t)MAX_TASKS; i++) {
+            g_prevNum[i] = g_st[i].xTaskNumber;
+            g_prevRun[i] = g_st[i].ulRunTimeCounter;
+        }
+        g_prevCount = (int)n;
+        lastTotal = total;
+    }
+}
+
+} // namespace
+
+extern "C" void __attribute__((used)) picoHardFaultC(uint32_t* sp, uint32_t excReturn) {
+    (void)excReturn;
+    g_fault.core = get_core_num();
+    g_fault.sp = (uint32_t)sp;
+    g_fault.lr = sp[5];
+    g_fault.pc = sp[6];
+    g_fault.psr = sp[7];
+    g_fault.cfsr = *(volatile uint32_t*)0xE000ED28;
+    g_fault.hfsr = *(volatile uint32_t*)0xE000ED2C;
+    g_fault.mmfar = *(volatile uint32_t*)0xE000ED34;
+    g_fault.bfar = *(volatile uint32_t*)0xE000ED38;
+    const char* tn = pcTaskGetName(nullptr);
+    for (unsigned i = 0; i < sizeof(g_fault.task); i++) {
+        g_fault.task[i] = tn ? tn[i] : 0;
+        if (!g_fault.task[i]) { break; }
+    }
+    g_fault.magic = FAULT_MAGIC;
+    watchdog_reboot(0, 0, 10);
+    for (;;) {}
+}
+
+// Zastępuje domyślny isr_hardfault z pico-sdk (bkpt + pętla – bez debuggera Pico po prostu stoi)
+extern "C" void __attribute__((naked)) isr_hardfault(void) {
+    __asm volatile(
+        "tst lr, #4      \n"
+        "ite eq          \n"
+        "mrseq r0, msp   \n"
+        "mrsne r0, psp   \n"
+        "mov r1, lr      \n"
+        "b picoHardFaultC\n");
+}
+
+void picoHangMonitorStart() {
+    if (g_hangTask) { return; }
+    // Rdzeń 1, priorytet poniżej USB i lwIP (configMAX-2), powyżej loop() i zadań audio
+    xTaskCreateAffinitySet(hangTask, "hangmon", 1024, nullptr, configMAX_PRIORITIES - 3, 1u << 1, &g_hangTask);
+}
+
+#else
+
+void picoHangMonitorStart() {}
+
+#endif

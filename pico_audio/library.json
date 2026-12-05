@@ -1,0 +1,14 @@
+{
+  "name": "pico_audio",
+  "version": "0.1.0",
+  "description": "Klasa Audio (interfejs yoRadio/ESP32-audioI2S) na arduino-audio-tools dla RP2350",
+  "keywords": "yoradio, rp2350, audio, i2s, mp3, aac",
+  "license": "GPL-3.0-or-later",
+  "frameworks": "arduino",
+  "platforms": "raspberrypi",
+  "build": {
+    "srcDir": "src",
+    "includeDir": "src",
+    "libLDFMode": "deep+"
+  }
+}

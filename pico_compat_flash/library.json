@@ -1,0 +1,14 @@
+{
+  "name": "pico_compat_flash",
+  "version": "0.1.0",
+  "description": "Warstwa zgodności ESP32 -> RP2350 – wersja z ustawieniami (EEPROM) we flash, zamrożona 2026-11-30 przed EEPROM I2C",
+  "keywords": "yoradio, rp2350, esp32, compat, freertos",
+  "license": "GPL-3.0-or-later",
+  "frameworks": "arduino",
+  "platforms": "raspberrypi",
+  "build": {
+    "srcDir": "src",
+    "includeDir": "src",
+    "libLDFMode": "deep+"
+  }
+}
