@@ -10,6 +10,23 @@ A port of **yoRadio** (an internet radio originally written for the ESP32) to th
 (RP2350, CYW43439 Wi-Fi, no PSRAM). The starting point is the ESP32 version in `YORADIO_ESP32-S3-Touch-LCD-1.54`
 (<https://github.com/TomaszOp/YORADIO_ESP32-S3-Touch-LCD-1.54>; the reference – it is never modified).
 
+### Origin
+
+This port continues a chain of forks of yoRadio:
+
+1. [e2002/yoradio](https://github.com/e2002/yoradio) – the original yoRadio (ёRadio) for the ESP32, by e2002,
+2. [VaraiTamas/yoRadio](https://github.com/VaraiTamas/yoRadio) – fork by VaraiTamas (version 0.8.8 was the base
+   of the next step),
+3. [TomaszOp/YORADIO_ESP32-S3-Touch-LCD-1.54](https://github.com/TomaszOp/YORADIO_ESP32-S3-Touch-LCD-1.54) – fork
+   of VaraiTamas/yoRadio 0.8.8 for the Waveshare ESP32-S3-Touch-LCD-1.54 board (parts of the display code from
+   e2002/yoradio; board pins and drivers from
+   [waveshareteam/ESP32-S3-Touch-LCD-1.54](https://github.com/waveshareteam/ESP32-S3-Touch-LCD-1.54)),
+4. this project – the code of step 3 ported to the Raspberry Pi Pico 2 W (`YORADIO_PICO2W`) plus the wrapper
+   libraries `pico_compat`, `pico_audio` and `pico_compat_flash`.
+
+All credit for yoRadio itself goes to its authors; changes made for the Pico are marked `PICO` in the code and listed
+in `Doc/projekt.md`.
+
 ### Design principle
 
 **The yoRadio core stays unchanged.** Instead of rewriting yoRadio for the Pico, the ESP32 APIs it uses are provided
@@ -197,6 +214,29 @@ pio device monitor -f time
 
 Wi-Fi credentials are entered in the yoRadio access-point mode (they are not stored in the repository).
 
+### Libraries used by the Pico version
+
+| Library | Author | Licence | Used for |
+|---|---|---|---|
+| [arduino-pico](https://github.com/earlephilhower/arduino-pico) 6.4.0 | Earle F. Philhower III | LGPL-2.1 | Arduino core for RP2040/RP2350 (with FreeRTOS SMP) |
+| [arduino-audio-tools](https://github.com/pschatzmann/arduino-audio-tools) 1.2.6 | Phil Schatzmann | GPL-3.0 | streams, I2S output (inside `pico_audio`) |
+| [arduino-libhelix](https://github.com/pschatzmann/arduino-libhelix) 0.9.4 | Phil Schatzmann | GPL-3.0; Helix decoder: RealNetworks RPSL | MP3/AAC decoding |
+| [ESPAsyncWebServer](https://github.com/ESP32Async/ESPAsyncWebServer) 3.12.1 | ESP32Async (originally me-no-dev) | LGPL-3.0 | web server and WebSocket |
+| [RPAsyncTCP](https://github.com/ayushsharma82/RPAsyncTCP) 1.3.2 | Ayush Sharma | LGPL-3.0 | asynchronous TCP for ESPAsyncWebServer on RP2040/RP2350 |
+| [Adafruit GFX Library](https://github.com/adafruit/Adafruit-GFX-Library) | Adafruit | BSD | graphics |
+| [Adafruit ILI9341](https://github.com/adafruit/Adafruit_ILI9341) | Adafruit | BSD | display driver |
+| [I2C_EEPROM](https://github.com/RobTillaart/I2C_EEPROM) 1.9.4 | Rob Tillaart | MIT | settings in AT24C128 (inside `pico_compat`) |
+
+Libraries bundled in the yoRadio source tree (e.g. OneButton, yoEncoder based on ai-esp32-rotary-encoder) keep their
+original authors and licences, as in the ESP32 version.
+
+### Licence
+
+yoRadio ([e2002/yoradio](https://github.com/e2002/yoradio), [VaraiTamas/yoRadio](https://github.com/VaraiTamas/yoRadio))
+is licensed under the **GNU General Public License v3.0**, so this port (`YORADIO_PICO2W`) is distributed under the same
+licence. The wrapper libraries `pico_compat` and `pico_audio` are **GPL-3.0-or-later**. Full text: [`LICENSE`](LICENSE).
+The libraries listed above keep their own licences.
+
 ---
 
 ## Polski
@@ -206,6 +246,22 @@ Wi-Fi credentials are entered in the yoRadio access-point mode (they are not sto
 Przeniesienie **yoRadio** (radia internetowego napisanego dla ESP32) na **Raspberry Pi Pico 2 W**
 (RP2350, Wi-Fi CYW43439, bez PSRAM). Punktem wyjścia jest wersja ESP32 w `YORADIO_ESP32-S3-Touch-LCD-1.54`
 (<https://github.com/TomaszOp/YORADIO_ESP32-S3-Touch-LCD-1.54>; wzorzec – nigdy nie jest zmieniana).
+
+### Pochodzenie
+
+Ten port jest kolejnym ogniwem łańcucha forków yoRadio:
+
+1. [e2002/yoradio](https://github.com/e2002/yoradio) – oryginalne yoRadio (ёRadio) dla ESP32, autor: e2002,
+2. [VaraiTamas/yoRadio](https://github.com/VaraiTamas/yoRadio) – fork autorstwa VaraiTamas (wersja 0.8.8 była
+   podstawą następnego kroku),
+3. [TomaszOp/YORADIO_ESP32-S3-Touch-LCD-1.54](https://github.com/TomaszOp/YORADIO_ESP32-S3-Touch-LCD-1.54) – fork
+   VaraiTamas/yoRadio 0.8.8 dla płytki Waveshare ESP32-S3-Touch-LCD-1.54 (część kodu ekranu z e2002/yoradio; piny
+   i sterowniki płytki z [waveshareteam/ESP32-S3-Touch-LCD-1.54](https://github.com/waveshareteam/ESP32-S3-Touch-LCD-1.54)),
+4. ten projekt – kod z kroku 3 przeniesiony na Raspberry Pi Pico 2 W (`YORADIO_PICO2W`) oraz biblioteki-nakładki
+   `pico_compat`, `pico_audio` i `pico_compat_flash`.
+
+Zasługi za samo yoRadio należą do jego autorów; zmiany zrobione dla Pico są oznaczone w kodzie `PICO` i opisane
+w `Doc/projekt.md`.
 
 ### Zasada budowy
 
@@ -397,3 +453,26 @@ pio device monitor -f time
 ```
 
 Dane sieci Wi-Fi podaje się w trybie punktu dostępowego yoRadio (nie są przechowywane w repozytorium).
+
+### Biblioteki używane przez wersję Pico
+
+| Biblioteka | Autor | Licencja | Do czego |
+|---|---|---|---|
+| [arduino-pico](https://github.com/earlephilhower/arduino-pico) 6.4.0 | Earle F. Philhower III | LGPL-2.1 | rdzeń Arduino dla RP2040/RP2350 (z FreeRTOS SMP) |
+| [arduino-audio-tools](https://github.com/pschatzmann/arduino-audio-tools) 1.2.6 | Phil Schatzmann | GPL-3.0 | strumienie, wyjście I2S (wewnątrz `pico_audio`) |
+| [arduino-libhelix](https://github.com/pschatzmann/arduino-libhelix) 0.9.4 | Phil Schatzmann | GPL-3.0; dekoder Helix: RealNetworks RPSL | dekodowanie MP3/AAC |
+| [ESPAsyncWebServer](https://github.com/ESP32Async/ESPAsyncWebServer) 3.12.1 | ESP32Async (pierwotnie me-no-dev) | LGPL-3.0 | serwer WWW i WebSocket |
+| [RPAsyncTCP](https://github.com/ayushsharma82/RPAsyncTCP) 1.3.2 | Ayush Sharma | LGPL-3.0 | asynchroniczne TCP dla ESPAsyncWebServer na RP2040/RP2350 |
+| [Adafruit GFX Library](https://github.com/adafruit/Adafruit-GFX-Library) | Adafruit | BSD | grafika |
+| [Adafruit ILI9341](https://github.com/adafruit/Adafruit_ILI9341) | Adafruit | BSD | sterownik ekranu |
+| [I2C_EEPROM](https://github.com/RobTillaart/I2C_EEPROM) 1.9.4 | Rob Tillaart | MIT | ustawienia w AT24C128 (wewnątrz `pico_compat`) |
+
+Biblioteki dołączone do źródeł yoRadio (np. OneButton, yoEncoder oparty na ai-esp32-rotary-encoder) zachowują swoich
+autorów i licencje, jak w wersji ESP32.
+
+### Licencja
+
+yoRadio ([e2002/yoradio](https://github.com/e2002/yoradio), [VaraiTamas/yoRadio](https://github.com/VaraiTamas/yoRadio))
+jest na licencji **GNU General Public License v3.0**, więc ten port (`YORADIO_PICO2W`) jest udostępniany na tej samej
+licencji. Biblioteki-nakładki `pico_compat` i `pico_audio`: **GPL-3.0-or-later**. Pełny tekst: [`LICENSE`](LICENSE).
+Wymienione wyżej biblioteki zachowują własne licencje.
