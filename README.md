@@ -94,6 +94,8 @@ It does not receive later fixes; new work goes into `pico_compat`.
 | `09_eeprom_i2c` | external I2C EEPROM for settings |
 | `13_sd` | SD card over SPI1: mount, list, read speed, MP3 playback, card presence |
 | `13b_sd_compat` | SD wrapper in `pico_compat` with the yoRadio `sdmanager` logic |
+| `14_encoder` | KY-040 encoder with the original yoRadio code (yoEncoder, interrupts) – showed heavy contact bounce |
+| `14b_encoder_filtr` | KY-040 encoder sampled by a timer every 2 ms, bounce-proof decoder (used in yoRadio) |
 | `tools` | helper scripts (build time stamp) |
 
 Each test has its own `README.md` with wiring and commands.
@@ -168,8 +170,21 @@ XPT2046 resistive touch of the ILI9341 module, sharing SPI0 with the display (te
 
 An I2C capacitive touch (FT6X36 / GT911 / CST816) would use the I2C0 bus of the EEPROM: SDA GP4, SCL GP5.
 
-**Free pins** (for buttons / encoders / IR): GP1, GP2, GP3, GP9, GP22, GP26, GP27, GP28 (+ GP14, GP15, GP16 without
-XPT2046 touch). Do not use GP22 for PWM (it disturbs the Wi-Fi chip). GP23, 24, 25, 29 are used by Wi-Fi.
+**KY-040 rotary encoder**
+
+| KY-040 | Pico 2 W | Pin |
+|---|---|---|
+| CLK | GP26 | 31 |
+| DT | GP27 | 32 |
+| SW | GP28 | 34 |
+| + | 3V3 OUT (not 5 V) | 36 |
+| GND | GND | 33 |
+
+No capacitors needed: on the Pico the encoder pins are sampled every 2 ms by a hardware timer with a bounce-proof
+decoder (`src/yoEncoder/yoEncoder_pico.*`, test `pico_tests/14b_encoder_filtr`). Turn = volume (cursor in the station
+list), click = play/stop (choose station in the list), long press = station list ↔ player, double click = radio ↔ SD card.
+
+**Free pins** (for buttons / IR): GP1, GP2, GP3, GP9, GP22 (+ GP14, GP15, GP16 without XPT2046 touch). Do not use GP22 for PWM (it disturbs the Wi-Fi chip). GP23, 24, 25, 29 are used by Wi-Fi.
 
 ### Building yoRadio
 
@@ -277,6 +292,8 @@ Nie dostaje późniejszych poprawek; nowe prace idą do `pico_compat`.
 | `09_eeprom_i2c` | zewnętrzna pamięć EEPROM I2C na ustawienia |
 | `13_sd` | karta SD przez SPI1: montowanie, lista, szybkość odczytu, odtwarzanie MP3, obecność karty |
 | `13b_sd_compat` | nakładka SD w `pico_compat` z logiką `sdmanager` yoRadio |
+| `14_encoder` | enkoder KY-040 z oryginalnym kodem yoRadio (yoEncoder, przerwania) – pokazał silne drgania styków |
+| `14b_encoder_filtr` | enkoder KY-040 odczytywany z timera co 2 ms, dekoder odporny na drgania (użyty w yoRadio) |
 | `tools` | skrypty pomocnicze (znacznik czasu kompilacji) |
 
 Każdy test ma własny `README.md` z podłączeniem i poleceniami.
@@ -353,8 +370,22 @@ Dotyk rezystancyjny XPT2046 modułu ILI9341 na wspólnej magistrali SPI0 z ekran
 
 Dotyk pojemnościowy I2C (FT6X36 / GT911 / CST816) korzystałby z magistrali I2C0 pamięci EEPROM: SDA GP4, SCL GP5.
 
-**Wolne piny** (przyciski / enkodery / IR): GP1, GP2, GP3, GP9, GP22, GP26, GP27, GP28 (+ GP14, GP15, GP16 bez dotyku
-XPT2046). GP22 nie używać do PWM (zakłóca układ Wi-Fi). GP23, 24, 25, 29 zajmuje Wi-Fi.
+**Enkoder KY-040**
+
+| KY-040 | Pico 2 W | Nóżka |
+|---|---|---|
+| CLK | GP26 | 31 |
+| DT | GP27 | 32 |
+| SW | GP28 | 34 |
+| + | 3V3 OUT (nie 5 V) | 36 |
+| GND | GND | 33 |
+
+Kondensatory niepotrzebne: na Pico piny enkodera są odczytywane co 2 ms z timera sprzętowego z dekoderem odpornym na
+drgania (`src/yoEncoder/yoEncoder_pico.*`, test `pico_tests/14b_encoder_filtr`). Obrót = głośność (na liście stacji
+kursor), klik = start/stop (na liście wybór stacji), długie przytrzymanie = lista stacji ↔ odtwarzacz, podwójny klik =
+radio ↔ karta SD.
+
+**Wolne piny** (przyciski / IR): GP1, GP2, GP3, GP9, GP22 (+ GP14, GP15, GP16 bez dotyku XPT2046). GP22 nie używać do PWM (zakłóca układ Wi-Fi). GP23, 24, 25, 29 zajmuje Wi-Fi.
 
 ### Kompilacja yoRadio
 

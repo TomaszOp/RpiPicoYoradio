@@ -7,6 +7,11 @@
 
 #include "Arduino.h"
 
+// PICO: na Raspberry Pi Pico 2 W yoEncoder próbkowany timerem, odporny na drgania (yoEncoder_pico.h)
+#ifdef ARDUINO_ARCH_RP2040
+#include "yoEncoder_pico.h"
+#else
+
 typedef enum
 {
 	BUT_DOWN = 0,
@@ -67,4 +72,5 @@ public:
 	void setAcceleration(unsigned long acceleration) { this->rotaryAccelerationCoef = acceleration; }
 	void disableAcceleration() { setAcceleration(0); }
 };
+#endif // ARDUINO_ARCH_RP2040
 #endif

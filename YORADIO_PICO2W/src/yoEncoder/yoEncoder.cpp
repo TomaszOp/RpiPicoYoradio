@@ -2,6 +2,9 @@
 //
 //
 
+// PICO: na RP2040 klasa w yoEncoder_pico.cpp
+#ifndef ARDUINO_ARCH_RP2040
+
 #include "esp_log.h"
 #define LOG_TAG "yoEncoder"
 
@@ -149,3 +152,5 @@ void yoEncoder::disable()
 {
 	this->isEnabled = false;
 }
+
+#endif // !ARDUINO_ARCH_RP2040

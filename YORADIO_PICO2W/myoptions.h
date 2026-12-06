@@ -71,6 +71,14 @@
    Moduł bez pinu wykrywania karty – obecność jak w wersji ESP32 (odczyt sektora, SDManager::cardPresent()). -----*/
 #define SDC_CS 13
 
+/*----- Enkoder KY-040 (2026-12-06): CLK GP26 (nóżka 31), DT GP27 (32), SW GP28 (34), zasilanie 3V3 (nie 5 V).
+   Na Pico yoEncoder próbkowany timerem co 2 ms, odporny na drgania (src/yoEncoder/yoEncoder_pico.*, test
+   pico_tests/14b_encoder_filtr) – KY-040 bez kondensatorów dawał w oryginale fałszywe kroki. 4 przejścia na ząbek
+   (ENC_HALFQUARD false – domyślne, test 14). Przyspieszenie: strona www (encacc, domyślnie 200). -----*/
+#define ENC_BTNL 26
+#define ENC_BTNR 27
+#define ENC_BTNB 28
+
 /* Zatrzymanie i ponowny start strumienia, gdy bufor się opróżni (by Andrzej Jaroszuk) */
 #define ENABLE_STALL_WATCHDOG
 
