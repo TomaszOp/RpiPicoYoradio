@@ -98,10 +98,78 @@ It does not receive later fixes; new work goes into `pico_compat`.
 
 Each test has its own `README.md` with wiring and commands.
 
-### Hardware (current)
+### Hardware and wiring
 
-Raspberry Pi Pico 2 W, MAX98357A (I2S: GP6/7/8), ILI9341 display (SPI0: GP16–21, backlight PWM GP0),
-AT24C128 settings memory (I2C0: GP4/5), microSD module (SPI1: GP10–13). Full pin list: `Doc/projekt.md`.
+Raspberry Pi Pico 2 W. “Pin” = physical position on the header (pin 1 = top-left corner next to USB).
+All modules share GND with the Pico (GND pins: 3, 8, 13, 18, 23, 28, 33, 38). Full pin notes: `Doc/projekt.md`.
+
+**ILI9341 display (SPI0)**
+
+| ILI9341 | Pico 2 W | Pin |
+|---|---|---|
+| VCC | 3V3 OUT | 36 |
+| GND | GND | 23 |
+| CS | GP17 | 22 |
+| RESET | GP21 | 27 |
+| DC (D/C, RS) | GP20 | 26 |
+| SDI (MOSI) | GP19 | 25 |
+| SCK | GP18 | 24 |
+| LED (backlight, PWM dimming) | GP0 | 1 |
+| SDO (MISO), optional | GP16 | 21 |
+
+**MAX98357A I2S DAC / amplifier**
+
+| MAX98357A | Pico 2 W | Pin |
+|---|---|---|
+| VIN | VBUS 5 V | 40 |
+| GND | GND | 8 |
+| BCLK | GP6 | 9 |
+| LRC (WS) | GP7 | 10 |
+| DIN | GP8 | 11 |
+| SD, GAIN | not connected (mono L+R, 9 dB) | – |
+
+**microSD card module (SPI1, 3.3 V module)**
+
+| microSD | Pico 2 W | Pin |
+|---|---|---|
+| VCC | 3V3 OUT | 36 |
+| GND | GND | 18 |
+| SCK (CLK) | GP10 | 14 |
+| MOSI (DI) | GP11 | 15 |
+| MISO (DO) | GP12 | 16 |
+| CS | GP13 | 17 |
+
+No card-detect pin is needed (card presence is checked by reading a sector, as in the ESP32 version).
+
+**AT24C128 settings EEPROM (I2C0, address 0x50)**
+
+| AT24C128 (SOIC-8) | Pico 2 W | Pin |
+|---|---|---|
+| 1 A0, 2 A1, 3 (NC) | GND | 3 |
+| 4 GND | GND | 3 |
+| 5 SDA | GP4 | 6 |
+| 6 SCL | GP5 | 7 |
+| 7 WP | GND | 3 |
+| 8 VCC | 3V3 OUT | 36 |
+
+Plus 4.7 kΩ pull-up resistors: SDA → 3V3 and SCL → 3V3.
+
+**Touch (planned – not enabled in yoRadio yet)**
+
+XPT2046 resistive touch of the ILI9341 module, sharing SPI0 with the display (tested in `pico_tests/05_spi_wire_display`):
+
+| XPT2046 | Pico 2 W | Pin |
+|---|---|---|
+| T_CLK | GP18 (shared with display SCK) | 24 |
+| T_DIN | GP19 (shared with display MOSI) | 25 |
+| T_DO | GP16 (MISO) | 21 |
+| T_CS | GP15 | 20 |
+| T_IRQ | GP14 | 19 |
+
+An I2C capacitive touch (FT6X36 / GT911 / CST816) would use the I2C0 bus of the EEPROM: SDA GP4, SCL GP5.
+
+**Free pins** (for buttons / encoders / IR): GP1, GP2, GP3, GP9, GP22, GP26, GP27, GP28 (+ GP14, GP15, GP16 without
+XPT2046 touch). Do not use GP22 for PWM (it disturbs the Wi-Fi chip). GP23, 24, 25, 29 are used by Wi-Fi.
 
 ### Building yoRadio
 
@@ -213,10 +281,80 @@ Nie dostaje późniejszych poprawek; nowe prace idą do `pico_compat`.
 
 Każdy test ma własny `README.md` z podłączeniem i poleceniami.
 
-### Sprzęt (obecnie)
+### Sprzęt i podłączenie
 
-Raspberry Pi Pico 2 W, MAX98357A (I2S: GP6/7/8), ekran ILI9341 (SPI0: GP16–21, podświetlenie PWM GP0),
-pamięć ustawień AT24C128 (I2C0: GP4/5), moduł microSD (SPI1: GP10–13). Pełna lista pinów: `Doc/projekt.md`.
+Raspberry Pi Pico 2 W. „Nóżka” = fizyczna pozycja na złączu (nóżka 1 = lewy górny róg przy USB).
+Wszystkie moduły mają wspólną masę z Pico (nóżki GND: 3, 8, 13, 18, 23, 28, 33, 38). Pełne notatki o pinach:
+`Doc/projekt.md`.
+
+**Ekran ILI9341 (SPI0)**
+
+| ILI9341 | Pico 2 W | Nóżka |
+|---|---|---|
+| VCC | 3V3 OUT | 36 |
+| GND | GND | 23 |
+| CS | GP17 | 22 |
+| RESET | GP21 | 27 |
+| DC (D/C, RS) | GP20 | 26 |
+| SDI (MOSI) | GP19 | 25 |
+| SCK | GP18 | 24 |
+| LED (podświetlenie, ściemnianie PWM) | GP0 | 1 |
+| SDO (MISO), opcjonalnie | GP16 | 21 |
+
+**Przetwornik/wzmacniacz I2S MAX98357A**
+
+| MAX98357A | Pico 2 W | Nóżka |
+|---|---|---|
+| VIN | VBUS 5 V | 40 |
+| GND | GND | 8 |
+| BCLK | GP6 | 9 |
+| LRC (WS) | GP7 | 10 |
+| DIN | GP8 | 11 |
+| SD, GAIN | niepodłączone (mono L+P, 9 dB) | – |
+
+**Moduł karty microSD (SPI1, moduł 3,3 V)**
+
+| microSD | Pico 2 W | Nóżka |
+|---|---|---|
+| VCC | 3V3 OUT | 36 |
+| GND | GND | 18 |
+| SCK (CLK) | GP10 | 14 |
+| MOSI (DI) | GP11 | 15 |
+| MISO (DO) | GP12 | 16 |
+| CS | GP13 | 17 |
+
+Pin wykrywania karty nie jest potrzebny (obecność karty sprawdzana odczytem sektora, jak w wersji ESP32).
+
+**Pamięć ustawień EEPROM AT24C128 (I2C0, adres 0x50)**
+
+| AT24C128 (SOIC-8) | Pico 2 W | Nóżka |
+|---|---|---|
+| 1 A0, 2 A1, 3 (NC) | GND | 3 |
+| 4 GND | GND | 3 |
+| 5 SDA | GP4 | 6 |
+| 6 SCL | GP5 | 7 |
+| 7 WP | GND | 3 |
+| 8 VCC | 3V3 OUT | 36 |
+
+Do tego rezystory podciągające 4,7 kΩ: SDA → 3V3 i SCL → 3V3.
+
+**Dotyk (planowany – jeszcze nie włączony w yoRadio)**
+
+Dotyk rezystancyjny XPT2046 modułu ILI9341 na wspólnej magistrali SPI0 z ekranem (sprawdzony w
+`pico_tests/05_spi_wire_display`):
+
+| XPT2046 | Pico 2 W | Nóżka |
+|---|---|---|
+| T_CLK | GP18 (wspólny z SCK ekranu) | 24 |
+| T_DIN | GP19 (wspólny z MOSI ekranu) | 25 |
+| T_DO | GP16 (MISO) | 21 |
+| T_CS | GP15 | 20 |
+| T_IRQ | GP14 | 19 |
+
+Dotyk pojemnościowy I2C (FT6X36 / GT911 / CST816) korzystałby z magistrali I2C0 pamięci EEPROM: SDA GP4, SCL GP5.
+
+**Wolne piny** (przyciski / enkodery / IR): GP1, GP2, GP3, GP9, GP22, GP26, GP27, GP28 (+ GP14, GP15, GP16 bez dotyku
+XPT2046). GP22 nie używać do PWM (zakłóca układ Wi-Fi). GP23, 24, 25, 29 zajmuje Wi-Fi.
 
 ### Kompilacja yoRadio
 
