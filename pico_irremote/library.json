@@ -1,0 +1,19 @@
+{
+  "name": "pico_irremote",
+  "version": "2.9.0-pico.1",
+  "description": "IRremoteESP8266 2.9.0 (kopia z yoRadio) z odbiorem IR na Raspberry Pi Pico / Pico 2 (alarm sprzętowy zamiast timera ESP32)",
+  "keywords": "yoradio, rp2350, rp2040, infrared, ir, remote",
+  "license": "LGPL-2.1-only",
+  "authors": [
+    { "name": "David Conran (crankyoldgit) i autorzy IRremoteESP8266", "url": "https://github.com/crankyoldgit/IRremoteESP8266" },
+    { "name": "Ken Shirriff (IRremote)" },
+    { "name": "Mark Szabo, Sebastien Warin" }
+  ],
+  "frameworks": "arduino",
+  "platforms": "raspberrypi",
+  "build": {
+    "srcDir": "src",
+    "includeDir": "src",
+    "libLDFMode": "deep+"
+  }
+}

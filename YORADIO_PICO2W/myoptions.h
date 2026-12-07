@@ -79,6 +79,11 @@
 #define ENC_BTNR 27
 #define ENC_BTNB 28
 
+/*----- Podczerwień (2026-12-07): odbiornik VS1838 (moduł z diodą) – OUT GP9 (nóżka 12), GND nóżka 13, VCC 3V3 (nie 5 V).
+   Biblioteka pico_irremote (IRremoteESP8266 z alarmem sprzętowym Pico zamiast timera ESP32), test pico_tests/15_ir.
+   Kody pilota: nauka na stronie www (ustawienia IR). -----*/
+#define IR_PIN 9
+
 /* Zatrzymanie i ponowny start strumienia, gdy bufor się opróżni (by Andrzej Jaroszuk) */
 #define ENABLE_STALL_WATCHDOG
 

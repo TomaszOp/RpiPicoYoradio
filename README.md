@@ -22,7 +22,7 @@ This port continues a chain of forks of yoRadio:
    e2002/yoradio; board pins and drivers from
    [waveshareteam/ESP32-S3-Touch-LCD-1.54](https://github.com/waveshareteam/ESP32-S3-Touch-LCD-1.54)),
 4. this project – the code of step 3 ported to the Raspberry Pi Pico 2 W (`YORADIO_PICO2W`) plus the wrapper
-   libraries `pico_compat`, `pico_audio` and `pico_compat_flash`.
+   libraries `pico_compat`, `pico_audio`, `pico_compat_flash` and `pico_irremote`.
 
 All credit for yoRadio itself goes to its authors; changes made for the Pico are marked `PICO` in the code and listed
 in `Doc/projekt.md`.
@@ -51,6 +51,7 @@ Platform: PlatformIO, arduino-pico 6.4.0 (pinned), FreeRTOS SMP (both cores).
 | `pico_compat` | ESP32 → RP2350 compatibility layer (current version) |
 | `pico_compat_flash` | frozen copy of `pico_compat` from 2026-11-30 (settings stored in flash only), kept for older tests |
 | `pico_audio` | the `Audio` class (ESP32-audioI2S interface) on arduino-audio-tools |
+| `pico_irremote` | IRremoteESP8266 2.9.0 (copy from yoRadio) with IR reception on the Pico (hardware alarm instead of the ESP32 timer) |
 | `pico_tests` | test programs, one per stage |
 | `Doc/projekt.md` | project log: decisions, test results, workarounds, pin map (Polish) |
 | `Doc/analiza_*.md`, `Doc/cel_projektu.md`, `Doc/zaleznosci_esp32.md` | initial analyses (Polish) |
@@ -113,6 +114,7 @@ It does not receive later fixes; new work goes into `pico_compat`.
 | `13b_sd_compat` | SD wrapper in `pico_compat` with the yoRadio `sdmanager` logic |
 | `14_encoder` | KY-040 encoder with the original yoRadio code (yoEncoder, interrupts) – showed heavy contact bounce |
 | `14b_encoder_filtr` | KY-040 encoder sampled by a timer every 2 ms, bounce-proof decoder (used in yoRadio) |
+| `15_ir` | IR receiver (VS1838) with `pico_irremote` – protocol, code, repeats |
 | `tools` | helper scripts (build time stamp) |
 
 Each test has its own `README.md` with wiring and commands.
@@ -201,7 +203,19 @@ No capacitors needed: on the Pico the encoder pins are sampled every 2 ms by a h
 decoder (`src/yoEncoder/yoEncoder_pico.*`, test `pico_tests/14b_encoder_filtr`). Turn = volume (cursor in the station
 list), click = play/stop (choose station in the list), long press = station list ↔ player, double click = radio ↔ SD card.
 
-**Free pins** (for buttons / IR): GP1, GP2, GP3, GP9, GP22 (+ GP14, GP15, GP16 without XPT2046 touch). Do not use GP22 for PWM (it disturbs the Wi-Fi chip). GP23, 24, 25, 29 are used by Wi-Fi.
+**IR receiver (VS1838 module)**
+
+| VS1838 | Pico 2 W | Pin |
+|---|---|---|
+| OUT (S) | GP9 | 12 |
+| GND (−) | GND | 13 |
+| VCC (+) | 3V3 OUT (not 5 V) | 36 |
+
+The pin order differs between modules – connect by the labels on the board. At rest OUT is high (test `15_ir`:
+`s` shows 1). Library: `pico_irremote` (IRremoteESP8266 with a Pico hardware alarm). Remote codes are learned on the
+yoRadio web page (IR settings); the code values are the same as on the ESP32.
+
+**Free pins** (for buttons): GP1, GP2, GP3, GP22 (+ GP14, GP15, GP16 without XPT2046 touch). Do not use GP22 for PWM (it disturbs the Wi-Fi chip). GP23, 24, 25, 29 are used by Wi-Fi.
 
 ### Building yoRadio
 
@@ -226,6 +240,7 @@ Wi-Fi credentials are entered in the yoRadio access-point mode (they are not sto
 | [Adafruit GFX Library](https://github.com/adafruit/Adafruit-GFX-Library) | Adafruit | BSD | graphics |
 | [Adafruit ILI9341](https://github.com/adafruit/Adafruit_ILI9341) | Adafruit | BSD | display driver |
 | [I2C_EEPROM](https://github.com/RobTillaart/I2C_EEPROM) 1.9.4 | Rob Tillaart | MIT | settings in AT24C128 (inside `pico_compat`) |
+| [IRremoteESP8266](https://github.com/crankyoldgit/IRremoteESP8266) 2.9.0 | David Conran (crankyoldgit) and contributors | LGPL-2.1 | IR remote; modified copy in `pico_irremote` |
 
 Libraries bundled in the yoRadio source tree (e.g. OneButton, yoEncoder based on ai-esp32-rotary-encoder) keep their
 original authors and licences, as in the ESP32 version.
@@ -234,7 +249,8 @@ original authors and licences, as in the ESP32 version.
 
 yoRadio ([e2002/yoradio](https://github.com/e2002/yoradio), [VaraiTamas/yoRadio](https://github.com/VaraiTamas/yoRadio))
 is licensed under the **GNU General Public License v3.0**, so this port (`YORADIO_PICO2W`) is distributed under the same
-licence. The wrapper libraries `pico_compat` and `pico_audio` are **GPL-3.0-or-later**. Full text: [`LICENSE`](LICENSE).
+licence. The wrapper libraries `pico_compat` and `pico_audio` are **GPL-3.0-or-later**; `pico_irremote` keeps the
+LGPL-2.1 of IRremoteESP8266 (`pico_irremote/LICENSE`). Full text: [`LICENSE`](LICENSE).
 The libraries listed above keep their own licences.
 
 ---
@@ -258,7 +274,7 @@ Ten port jest kolejnym ogniwem łańcucha forków yoRadio:
    VaraiTamas/yoRadio 0.8.8 dla płytki Waveshare ESP32-S3-Touch-LCD-1.54 (część kodu ekranu z e2002/yoradio; piny
    i sterowniki płytki z [waveshareteam/ESP32-S3-Touch-LCD-1.54](https://github.com/waveshareteam/ESP32-S3-Touch-LCD-1.54)),
 4. ten projekt – kod z kroku 3 przeniesiony na Raspberry Pi Pico 2 W (`YORADIO_PICO2W`) oraz biblioteki-nakładki
-   `pico_compat`, `pico_audio` i `pico_compat_flash`.
+   `pico_compat`, `pico_audio`, `pico_compat_flash` i `pico_irremote`.
 
 Zasługi za samo yoRadio należą do jego autorów; zmiany zrobione dla Pico są oznaczone w kodzie `PICO` i opisane
 w `Doc/projekt.md`.
@@ -287,6 +303,7 @@ Platforma: PlatformIO, arduino-pico 6.4.0 (przypięte), FreeRTOS SMP (oba rdzeni
 | `pico_compat` | warstwa zgodności ESP32 → RP2350 (wersja bieżąca) |
 | `pico_compat_flash` | zamrożona kopia `pico_compat` z 2026-11-30 (ustawienia tylko we flash), dla starszych testów |
 | `pico_audio` | klasa `Audio` (interfejs ESP32-audioI2S) na arduino-audio-tools |
+| `pico_irremote` | IRremoteESP8266 2.9.0 (kopia z yoRadio) z odbiorem IR na Pico (alarm sprzętowy zamiast timera ESP32) |
 | `pico_tests` | programy testowe, po jednym na etap |
 | `Doc/projekt.md` | dziennik projektu: decyzje, wyniki testów, obejścia, mapa pinów |
 | `Doc/analiza_*.md`, `Doc/cel_projektu.md`, `Doc/zaleznosci_esp32.md` | analizy początkowe |
@@ -350,6 +367,7 @@ Nie dostaje późniejszych poprawek; nowe prace idą do `pico_compat`.
 | `13b_sd_compat` | nakładka SD w `pico_compat` z logiką `sdmanager` yoRadio |
 | `14_encoder` | enkoder KY-040 z oryginalnym kodem yoRadio (yoEncoder, przerwania) – pokazał silne drgania styków |
 | `14b_encoder_filtr` | enkoder KY-040 odczytywany z timera co 2 ms, dekoder odporny na drgania (użyty w yoRadio) |
+| `15_ir` | odbiornik IR (VS1838) z `pico_irremote` – protokół, kod, powtórzenia |
 | `tools` | skrypty pomocnicze (znacznik czasu kompilacji) |
 
 Każdy test ma własny `README.md` z podłączeniem i poleceniami.
@@ -441,7 +459,19 @@ drgania (`src/yoEncoder/yoEncoder_pico.*`, test `pico_tests/14b_encoder_filtr`).
 kursor), klik = start/stop (na liście wybór stacji), długie przytrzymanie = lista stacji ↔ odtwarzacz, podwójny klik =
 radio ↔ karta SD.
 
-**Wolne piny** (przyciski / IR): GP1, GP2, GP3, GP9, GP22 (+ GP14, GP15, GP16 bez dotyku XPT2046). GP22 nie używać do PWM (zakłóca układ Wi-Fi). GP23, 24, 25, 29 zajmuje Wi-Fi.
+**Odbiornik podczerwieni (moduł VS1838)**
+
+| VS1838 | Pico 2 W | Nóżka |
+|---|---|---|
+| OUT (S) | GP9 | 12 |
+| GND (−) | GND | 13 |
+| VCC (+) | 3V3 OUT (nie 5 V) | 36 |
+
+Kolejność pinów różni się między modułami – łączyć według napisów na płytce. W spoczynku OUT ma stan wysoki (test
+`15_ir`: `s` pokazuje 1). Biblioteka: `pico_irremote` (IRremoteESP8266 z alarmem sprzętowym Pico). Kody pilota uczy się
+na stronie www yoRadio (ustawienia IR); wartości kodów są takie same jak na ESP32.
+
+**Wolne piny** (przyciski): GP1, GP2, GP3, GP22 (+ GP14, GP15, GP16 bez dotyku XPT2046). GP22 nie używać do PWM (zakłóca układ Wi-Fi). GP23, 24, 25, 29 zajmuje Wi-Fi.
 
 ### Kompilacja yoRadio
 
@@ -466,6 +496,7 @@ Dane sieci Wi-Fi podaje się w trybie punktu dostępowego yoRadio (nie są przec
 | [Adafruit GFX Library](https://github.com/adafruit/Adafruit-GFX-Library) | Adafruit | BSD | grafika |
 | [Adafruit ILI9341](https://github.com/adafruit/Adafruit_ILI9341) | Adafruit | BSD | sterownik ekranu |
 | [I2C_EEPROM](https://github.com/RobTillaart/I2C_EEPROM) 1.9.4 | Rob Tillaart | MIT | ustawienia w AT24C128 (wewnątrz `pico_compat`) |
+| [IRremoteESP8266](https://github.com/crankyoldgit/IRremoteESP8266) 2.9.0 | David Conran (crankyoldgit) i współautorzy | LGPL-2.1 | pilot IR; zmieniona kopia w `pico_irremote` |
 
 Biblioteki dołączone do źródeł yoRadio (np. OneButton, yoEncoder oparty na ai-esp32-rotary-encoder) zachowują swoich
 autorów i licencje, jak w wersji ESP32.
@@ -474,5 +505,6 @@ autorów i licencje, jak w wersji ESP32.
 
 yoRadio ([e2002/yoradio](https://github.com/e2002/yoradio), [VaraiTamas/yoRadio](https://github.com/VaraiTamas/yoRadio))
 jest na licencji **GNU General Public License v3.0**, więc ten port (`YORADIO_PICO2W`) jest udostępniany na tej samej
-licencji. Biblioteki-nakładki `pico_compat` i `pico_audio`: **GPL-3.0-or-later**. Pełny tekst: [`LICENSE`](LICENSE).
+licencji. Biblioteki-nakładki `pico_compat` i `pico_audio`: **GPL-3.0-or-later**; `pico_irremote` zachowuje
+LGPL-2.1 biblioteki IRremoteESP8266 (`pico_irremote/LICENSE`). Pełny tekst: [`LICENSE`](LICENSE).
 Wymienione wyżej biblioteki zachowują własne licencje.

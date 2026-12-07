@@ -161,6 +161,10 @@ typedef enum { ESP_EXT1_WAKEUP_ALL_LOW = 0, ESP_EXT1_WAKEUP_ANY_HIGH = 1, ESP_EX
 static inline esp_sleep_wakeup_cause_t esp_sleep_get_wakeup_cause() {
     return ESP_SLEEP_WAKEUP_UNDEFINED; // zawsze zwykły start
 }
+// maska pinów, które wybudziły z EXT1 (yoRadio controls.cpp irWakeup(), od 2026-12-07 z IR_PIN): brak wybudzenia
+static inline uint64_t esp_sleep_get_ext1_wakeup_status() {
+    return 0;
+}
 static inline esp_err_t esp_sleep_enable_ext1_wakeup(uint64_t mask, esp_sleep_ext1_wakeup_mode_t mode) {
     (void)mask;
     (void)mode;
