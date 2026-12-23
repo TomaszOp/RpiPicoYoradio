@@ -10,7 +10,9 @@ A port of **yoRadio** (an internet radio originally written for the ESP32) to th
 (RP2350, CYW43439 Wi-Fi, no PSRAM). The starting point is the ESP32 version in `YORADIO_ESP32-S3-Touch-LCD-1.54`
 (<https://github.com/TomaszOp/YORADIO_ESP32-S3-Touch-LCD-1.54>; the reference – it is never modified).
 
-[![YoRadio on Raspberry Pi Pico 2W](https://youtube.com)](https://youtube.com/shorts/U5Oj2onnHCs)
+[![YoRadio on Raspberry Pi Pico 2W](https://img.youtube.com/vi/U5Oj2onnHCs/hqdefault.jpg)](https://www.youtube.com/watch?v=U5Oj2onnHCs)
+
+[Watch the video on YouTube](https://www.youtube.com/watch?v=U5Oj2onnHCs)
 
 
 
@@ -267,6 +269,10 @@ The libraries listed above keep their own licences.
 Przeniesienie **yoRadio** (radia internetowego napisanego dla ESP32) na **Raspberry Pi Pico 2 W**
 (RP2350, Wi-Fi CYW43439, bez PSRAM). Punktem wyjścia jest wersja ESP32 w `YORADIO_ESP32-S3-Touch-LCD-1.54`
 (<https://github.com/TomaszOp/YORADIO_ESP32-S3-Touch-LCD-1.54>; wzorzec – nigdy nie jest zmieniana).
+
+[![YoRadio na Raspberry Pi Pico 2W](https://img.youtube.com/vi/U5Oj2onnHCs/hqdefault.jpg)](https://www.youtube.com/watch?v=U5Oj2onnHCs)
+
+[Obejrzyj film na YouTube](https://www.youtube.com/watch?v=U5Oj2onnHCs)
 
 ### Pochodzenie
 
