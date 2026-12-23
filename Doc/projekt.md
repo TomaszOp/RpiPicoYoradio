@@ -537,6 +537,12 @@ ESPAsyncWebServer + RPAsyncTCP, pominięte katalogi (`network/` DLNA, `boards/`,
 na drgania KY-040; 2026-12-06), `myoptions.h` dla Pico (bez ekranu, I2S 6/7/8), zaślepki w `pico_compat` (`Update.h`,
 `ESPmDNS.h`, `esp_sleep_*`, `psramInit`) i `Audio::connecttospeech()` (Google TTS – nieobsługiwane).
 
+**Poprawka w `pico_audio/src/Audio.cpp` – częstotliwość I2S po zmianie stacji** (2026-12-23): `checkInfo()` porównywało
+format z `AudioInfo()`, czyli domyślnie 44100 Hz / stereo / 16 bitów, więc dla stacji 44,1 kHz stereo nie widziało zmiany
+i po stacji 48 kHz (np. Radio Yanosik) I2S zostawało na 48 kHz: dźwięk ok. 9 % za szybki, bufor strumienia malał (log
+`[usage]`, Radio Tuba: 97 → 65 % w 15 s przy sieci 127–129 kb/s). Teraz pierwsza zdekodowana ramka każdej stacji i pliku
+zawsze ustawia potok i I2S (`infoApplied`). Skompilowane; test na Pico: do zrobienia (Yanosik, potem Tuba).
+
 **Etap 11 – podział** (zatwierdzony 2026-11-29; na początek bez ekranu: WWW + radio + ustawienia)
 
 - **11a Szkielet i kompilacja:** katalog `YORADIO_PICO2W` – kopia kodu yoRadio z wersji ESP32, rdzeń (`core/`) bez zmian;

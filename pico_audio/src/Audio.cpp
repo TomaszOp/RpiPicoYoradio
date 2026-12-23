@@ -352,6 +352,7 @@ struct Pipeline {
     uint8_t volumeSteps = 21, volume = 0;
     float balance = 0;
     AudioInfo lastInfo;
+    bool infoApplied = false; // PICO: parametry bieżącej stacji / pliku już przekazane do potoku i I2S (checkInfo)
     uint32_t bitRate = 0, fileSize = 0;
     uint64_t bytesAtStart = 0;
     bool bitrateReported = false;
@@ -460,7 +461,10 @@ struct Pipeline {
     void checkInfo() {
         AudioInfo info = enc.decoder().audioInfo();
         if (info.sample_rate == 0 || info.channels == 0) { return; }
-        if (!(info == lastInfo)) {
+        // PICO (2026-12-23): pierwsza zdekodowana ramka stacji zawsze ustawia potok i I2S. AudioInfo() to domyślnie 44100/2/16,
+        // więc samo porównanie z lastInfo pomijało stację 44,1 kHz stereo i po stacji 48 kHz I2S zostawało na 48 kHz.
+        if ((!infoApplied && tool.samplesOut > 0) || !(info == lastInfo)) {
+            infoApplied = tool.samplesOut > 0;
             lastInfo = info;
             vol.setAudioInfo(info);
             eqCfg.copyFrom(info);
@@ -843,6 +847,7 @@ struct Pipeline {
         bitrateReported = false;
         inBytes = 0;
         lastInfo = AudioInfo();
+        infoApplied = false;
         tool.samplesOut = 0;
         tool.peakL = tool.peakR = 0;
         enc.setDecoder(aacStream ? (AudioDecoder*)&aac : (AudioDecoder*)&mp3);
@@ -1250,6 +1255,7 @@ bool Audio::connecttoFS(fs::FS& fs, const char* path, int32_t fileStartTime) {
     _p->bitrateReported = false;
     _p->bytesAtStart = 0;
     _p->lastInfo = AudioInfo();
+    _p->infoApplied = false;
     _p->tool.samplesOut = 0;
     _p->tool.peakL = _p->tool.peakR = 0;
     _p->enc.setDecoder(dec);
