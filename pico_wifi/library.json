@@ -1,0 +1,11 @@
+{
+  "$schema": "https://raw.githubusercontent.com/platformio/platformio-core/develop/platformio/assets/schema/library.json",
+  "name": "WiFi",
+  "version": "1.0.0+pico.1",
+  "description": "Kopia biblioteki WiFi z arduino-pico 6.4.0 z poprawka zawieszen (ClientContext.h)",
+  "license": "LGPL-2.1-or-later",
+  "authors": [{ "name": "Earle F. Philhower, III", "url": "https://github.com/earlephilhower/arduino-pico" }],
+  "build": {
+    "libLDFMode": "chain+"
+  }
+}

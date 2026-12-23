@@ -30,6 +30,7 @@
 
 // pico_audio podaje własne wersje (słabe domyślne tutaj)
 extern "C" __attribute__((weak)) const char* picoHangNetPhase() { return nullptr; }
+extern "C" char __etext; // koniec kodu we flash (skrypt linkera)
 typedef void (*PicoHangPrintf)(const char* fmt, ...);
 extern "C" __attribute__((weak)) void picoHangReport(PicoHangPrintf) {}
 // Stan strumienia do linii [usage] (pico_audio); pusty napis, gdy nie gra strumień
@@ -48,8 +49,9 @@ const int MAX_TASKS = 32;
 TaskHandle_t g_hangTask = nullptr;
 // Raport w RAM, którego start programu nie zeruje (przetrwa restart przez watchdog)
 static uint32_t __uninitialized_ram(g_rptMagic);
-static char __uninitialized_ram(g_rpt)[3072];
+static char __uninitialized_ram(g_rpt)[4096];
 size_t g_rptLen = 0;
+char g_lwipPos[640] = ""; // próbki położenia zadania LWIP (sampleLwip)
 
 void rptAdd(const char* fmt, ...) {
     if (g_rptLen >= sizeof(g_rpt) - 1) { return; }
@@ -143,8 +145,57 @@ void buildReport(uint32_t stallMs, UBaseType_t n, configRUN_TIME_COUNTER_TYPE to
     }
     rptAdd("  zapis flash (idle drugiego rdzenia): %d\n", (int)__otherCoreIdled);
     picoHangReport(rptAdd);
+    if (g_lwipPos[0]) { rptAdd("%s", g_lwipPos); }
     g_rptMagic = REPORT_MAGIC;
 }
+
+// Gdzie stoi zadanie LWIP (2026-12-23: zawieszenie przy zmianie stacji, LWIP 97 % rdzenia 0). Zadanie jest na chwilę
+// wstrzymywane (vTaskSuspend), wtedy FreeRTOS zapisuje jego rejestry na stosie: 3 próbki PC/LR i adresy powrotu.
+// Tylko w raporcie o zawieszeniu i tylko, gdy LWIP zajmuje ponad połowę rdzenia. Adresy -> kod:
+//   arm-none-eabi-addr2line -e .pio/build/<env>/firmware.elf -f -C -p <adresy>   (ten sam build, co na Pico!)
+#if defined(PICO_RP2350) && !defined(__riscv)
+void sampleLwip(UBaseType_t n, configRUN_TIME_COUNTER_TYPE totalDelta) {
+    TaskHandle_t h = xTaskGetHandle("LWIP");
+    if (!h || !totalDelta) { return; }
+    configRUN_TIME_COUNTER_TYPE d = 0;
+    for (UBaseType_t i = 0; i < n; i++) {
+        if (g_st[i].xHandle != h) { continue; }
+        d = g_st[i].ulRunTimeCounter;
+        for (int j = 0; j < g_prevCount; j++) {
+            if (g_prevNum[j] == g_st[i].xTaskNumber) { d -= g_prevRun[j]; }
+        }
+    }
+    if ((uint64_t)d * 2 < totalDelta) { return; }
+    size_t len = 0;
+    for (int s = 0; s < 3; s++) {
+        uint32_t w[5] = {0, 0, 0, 0, 0}; // PC, LR, adresy powrotu ze stosu
+        vTaskSuspend(h);
+        uint32_t t0 = micros();
+        while (eTaskGetState(h) == eRunning && micros() - t0 < 1000) {}
+        busy_wait_us(20); // rdzeń 0 kończy zapis rejestrów
+        const uint32_t* sp = *(uint32_t* volatile*)h; // pierwszy element TCB: szczyt stosu
+        if ((uint32_t)sp >= SRAM_BASE && (uint32_t)sp < SRAM_END - 512) {
+            // układ RP2350_ARM_NTZ/portasm.c: PSPLIM, EXC_RETURN, r4–r11, [s16–s31], r0–r3, r12, LR, PC, xPSR, [s0–s15, FPSCR, -]
+            bool fp = !(sp[1] & 0x10);
+            const uint32_t* hw = sp + 10 + (fp ? 16 : 0);
+            w[0] = hw[6];
+            w[1] = hw[5];
+            const uint32_t* p = hw + 8 + (fp ? 18 : 0);
+            const uint32_t* end = (const uint32_t*)min(sp[0] + 4096, (uint32_t)SRAM_END); // stos LWIP: 1024 słowa
+            for (int k = 2; p < end && k < 5; p++) {
+                if ((*p & 1) && *p > XIP_BASE && *p < (uint32_t)&__etext) { w[k++] = *p; }
+            }
+        }
+        vTaskResume(h);
+        int c = snprintf(g_lwipPos + len, sizeof(g_lwipPos) - len, "  LWIP PC=0x%08lx LR=0x%08lx stos: 0x%08lx 0x%08lx 0x%08lx\n",
+                         (unsigned long)w[0], (unsigned long)w[1], (unsigned long)w[2], (unsigned long)w[3], (unsigned long)w[4]);
+        if (c > 0) { len = min(len + (size_t)c, sizeof(g_lwipPos) - 1); }
+        vTaskDelay(pdMS_TO_TICKS(3));
+    }
+}
+#else
+void sampleLwip(UBaseType_t, configRUN_TIME_COUNTER_TYPE) {}
+#endif
 
 #ifdef SHOW_LOG_USAGE
 const uint32_t USAGE_EVERY_MS = 5000;
@@ -240,8 +291,18 @@ void hangTask(void*) {
         watchdog_update();
         // 3. raport
         if (loopIdleMs >= STALL_MS && (lastReport == 0 || millis() - lastReport >= REPORT_EVERY_MS)) {
+            bool first = lastReport == 0;
             lastReport = millis();
-            buildReport(loopIdleMs, n, total - lastTotal);
+            if (first) { g_lwipPos[0] = 0; }
+            buildReport(loopIdleMs, n, total - lastTotal); // najpierw raport w RAM, potem próbki LWIP
+            if (first) {
+                sampleLwip(n, total - lastTotal);
+                // w czasie próbek loop() mogło dostać kilka mikrosekund – to nie jest koniec zawieszenia
+                if (g_lwipPos[0]) {
+                    lastLoopRun = ulTaskGetRunTimeCounter(loopTask);
+                    rptAdd("%s", g_lwipPos);
+                }
+            }
             picoSerial.print(g_rpt); // może nie dojść (USB) albo zablokować – raport i tak jest w RAM
         }
         if (loopIdleMs >= REBOOT_AFTER_MS) {
