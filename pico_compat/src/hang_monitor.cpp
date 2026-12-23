@@ -200,6 +200,23 @@ void sampleLwip(UBaseType_t, configRUN_TIME_COUNTER_TYPE) {}
 #ifdef SHOW_LOG_USAGE
 const uint32_t USAGE_EVERY_MS = 5000;
 
+// PICO (2026-12-23): największy blok, jaki da się teraz przydzielić (z dokładnością do 1 KB). Dużo wolnej pamięci w małych
+// kawałkach nie wystarcza np. na bufor TLS 16 KB. Newlib tego nie podaje, więc krótkie próby malloc()/free() (ok. 9).
+uint32_t largestBlockKB(uint32_t freeKB) {
+    uint32_t lo = 0, hi = freeKB;
+    while (lo < hi) {
+        uint32_t mid = (lo + hi + 1) / 2;
+        void* volatile p = malloc(mid * 1024);
+        if (p) {
+            free(p);
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    return lo;
+}
+
 // Suma czasu CPU zadań przypisanych do rdzenia (maska 1 = rdzeń 0, 2 = rdzeń 1). Liczymy zadania, a nie zadania IDLE:
 // te nie są przypisane do rdzeni i mogą się zamieniać. loop() („CORE0”) osobno – gdy radio gra, kręci się bez przerwy
 // (PL_QUEUE_TICKS = 0 w player.cpp) i zabiera cały wolny czas rdzenia 0; to nie jest przeciążenie.
@@ -237,11 +254,12 @@ void usageTick(UBaseType_t n, uint32_t totalDelta, TaskHandle_t loopTask, bool l
     char oth[24] = "";
     if (pct(other)) { snprintf(oth, sizeof(oth), " | inne %u%%", pct(other)); }
     // Gdy loop() stoi, nie pytamy o pamięć (blokada sterty mogłaby zatrzymać też strażnika)
-    char mem[56] = "RAM: loop() stoi";
+    char mem[96] = "RAM: loop() stoi";
     if (loopAlive) {
         uint32_t f = (uint32_t)rp2040.getFreeHeap();
         if (f < minFree) { minFree = f; }
-        snprintf(mem, sizeof(mem), "RAM wolne %lu KB, min %lu KB", (unsigned long)(f / 1024), (unsigned long)(minFree / 1024));
+        snprintf(mem, sizeof(mem), "RAM wolne %lu KB, największy blok %lu KB, min %lu KB", (unsigned long)(f / 1024),
+                 (unsigned long)largestBlockKB(f / 1024), (unsigned long)(minFree / 1024));
     }
     char str[128] = "";
     picoUsageStream(str, sizeof(str));

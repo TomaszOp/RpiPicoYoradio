@@ -242,14 +242,52 @@ class PicoICYStream : public ICYStream {
 };
 #endif
 
-// PICO: WORKAROUND(W13), patrz projekt.md. Dekoder AAC Helix nie jest odporny na złe dane: przy niepełnej albo przypadkowej
-// „ramce” potrafi zapętlić się bez końca (budowa tablic SBR w HE-AAC: CalcFreqTables) lub czytać daleko poza buforem.
-// Dodatkowo CodecAACHelix::write() w audio-tools kręci się bez wyjścia, gdy pełny bufor ramki nie jest opróżniany.
-// Objaw 2026-12-23 (szybkie przełączanie Yanosik/Tuba): zadanie audio 99 % rdzenia 1 w „dekodowanie”, potem stoi loop().
-// Dlatego do AACDecode() trafiają tylko całe ramki ADTS: poprawny nagłówek i zaraz za ramką nagłówek tego samego strumienia.
+// PICO: WORKAROUND(W13), patrz projekt.md.
+// 1. Pamięć dekoderów. AAC (Helix z SBR) potrzebuje ok. 80 KB, w tym jednego bloku 51 KB, przydzielanego przy każdej
+//    zmianie stacji już po zestawieniu połączenia. Po przełączeniach takiego bloku nie było mimo ponad 100 KB wolnych:
+//    dekoder nie startował, biblioteka tego nie zgłaszała i odrzucała wszystkie dane (2026-12-23: cisza, wcześniej pętla
+//    bez końca w CodecAACHelix::write() i zawieszenie). Dlatego jedna stała pamięć, wspólna dla AAC i MP3 (nigdy naraz).
+// 2. Złe dane. Helix AAC przy niepełnej lub przypadkowej „ramce” potrafi się zapętlić albo czytać poza buforem. Do
+//    AACDecode() trafiają tylko całe ramki ADTS: poprawny nagłówek i zaraz za ramką nagłówek tego samego strumienia.
 // AAC-GUARD-BEGIN (ten fragment jest też testowany na komputerze)
+class DecoderArena {
+  public:
+    static const size_t SIZE = 80 * 1024; // AAC: 96 + 28752 + 50788 B; MP3 potrzebuje mniej
+    static bool take(const void* who) {   // zaczyna od pustej pamięci; false = używa jej drugi dekoder
+        if (owner && owner != who) { return false; }
+        owner = who;
+        used = 0;
+        return true;
+    }
+    static void release(const void* who) {
+        if (owner == who) { owner = nullptr; }
+    }
+    static bool contains(const void* ptr) { return ptr >= mem && ptr < mem + SIZE; }
+    static void* alloc(size_t n) {
+        n = (n + 7) & ~(size_t)7;
+        if (!owner || n > SIZE - used) { return nullptr; }
+        void* ptr = mem + used;
+        used += n;
+        return ptr;
+    }
+
+  private:
+    alignas(8) static inline uint8_t mem[SIZE];
+    static inline size_t used = 0;
+    static inline const void* owner = nullptr;
+};
+
 class GuardedAac : public libhelix::AACDecoderHelix {
   public:
+    // Dekoder leży w DecoderArena: bez AACFreeDecoder() (zwalniałby pamięć, która nie pochodzi ze sterty)
+    void end() override {
+        if (decoder) {
+            flush();
+            decoder = nullptr;
+        }
+        libhelix::AACDecoderHelix::end();
+        DecoderArena::release(this);
+    }
     ~GuardedAac() { end(); } // tutaj, bo w destruktorze klasy bazowej działałoby już jej decode() bez sprawdzania
     uint32_t skipped = 0, badFrames = 0, goodFrames = 0; // pominięte bajty, ramki odrzucone przez dekoder, zdekodowane
     void clearInput() {
@@ -258,6 +296,15 @@ class GuardedAac : public libhelix::AACDecoderHelix {
     }
 
   protected:
+    bool allocateDecoder() override {
+        memset(&aacFrameInfo, 0, sizeof(aacFrameInfo));
+        decoder = nullptr;
+        if (!DecoderArena::take(this)) { return false; }
+        void* ptr = DecoderArena::alloc(DecoderArena::SIZE);
+        if (ptr) { decoder = AACInitDecoderPre(ptr, (int)DecoderArena::SIZE); }
+        if (!decoder) { DecoderArena::release(this); }
+        return decoder != nullptr;
+    }
     static const int HDR = 7;       // nagłówek ADTS bez CRC
     static const int MAX_LEN = 2048; // ramka + następny nagłówek muszą zmieścić się w buforze (2100 B); AAC stereo <= 1536 B
     static bool header(const uint8_t* h) { // ADTS, AAC-LC, znana częstotliwość, do 2 kanałów (0 = opis w ramce), sensowna długość
@@ -313,7 +360,33 @@ class GuardedAac : public libhelix::AACDecoderHelix {
         return len;
     }
 };
+class ArenaMp3 : public libhelix::MP3DecoderHelix {
+  public:
+    void end() override {
+        libhelix::MP3DecoderHelix::end();
+        DecoderArena::release(this);
+    }
+    ~ArenaMp3() { end(); }
+
+  protected:
+    bool allocateDecoder() override { // MP3InitDecoder() bierze pamięć przez helix_malloc() -> __wrap_helix_malloc()
+        if (!decoder && !DecoderArena::take(this)) { return false; }
+        if (libhelix::MP3DecoderHelix::allocateDecoder()) { return true; }
+        DecoderArena::release(this);
+        return false;
+    }
+};
 // AAC-GUARD-END
+
+class SafeMP3Decoder : public MP3DecoderHelix {
+  public:
+    SafeMP3Decoder() {
+        delete mp3;
+        mp3 = new ArenaMp3();
+        mp3->setReference(this);
+    }
+    bool begin() override { return MP3DecoderHelix::begin() && (bool)*mp3; } // oryginał nie zgłasza braku pamięci
+};
 
 class SafeAACDecoder : public AACDecoderHelix {
   public:
@@ -344,13 +417,27 @@ class SafeAACDecoder : public AACDecoderHelix {
     }
     bool begin() override {
         g->skipped = g->badFrames = g->goodFrames = 0;
-        return AACDecoderHelix::begin();
+        AACDecoderHelix::begin();
+        return (bool)*aac; // oryginał zwraca true także wtedy, gdy dekoder nie dostał pamięci
     }
 
   private:
     GuardedAac* g = nullptr;
     uint32_t resets = 0, logMs = 0;
 };
+
+} // namespace pico_audio
+
+// PICO: W13 – flagi -Wl,--wrap=helix_malloc,--wrap=helix_free (platformio.ini) kierują przydziały dekodera MP3 do DecoderArena.
+// Bez flag MP3 bierze pamięć ze sterty jak dotąd.
+extern "C" void* __wrap_helix_malloc(int size) {
+    return pico_audio::DecoderArena::alloc((size_t)size);
+}
+extern "C" void __wrap_helix_free(void* ptr) {
+    if (ptr && !pico_audio::DecoderArena::contains(ptr)) { free(ptr); }
+}
+
+namespace pico_audio {
 
 struct Pipeline {
     Audio* owner;
@@ -363,7 +450,7 @@ struct Pipeline {
     Equalizer3Bands eq{tool};
     ConfigEqualizer3Bands eqCfg;
     VolumeStream vol{eq};
-    MP3DecoderHelix mp3;
+    SafeMP3Decoder mp3; // PICO: W13
     SafeAACDecoder aac; // PICO: W13
     EncodedAudioStream enc{&vol, &mp3};
     File file;
@@ -556,6 +643,14 @@ struct Pipeline {
         return i2sStarted;
     }
 
+    // PICO: zmiana częstotliwości (44,1 <-> 48 kHz) samym dzielnikiem zegara. i2s.end()/begin() zwalniało i przydzielało
+    // od nowa 4 bufory po 16 KB, co dzieliło stertę na kawałki.
+    void setI2SRate(uint32_t rate) {
+        i2s.setFrequency((int)rate);
+        i2sRate = rate;
+        tool.bufferedUs = (uint32_t)((uint64_t)I2S_BUFFER_COUNT_CFG * I2S_BUFFER_WORDS_CFG * 1000000ULL / rate);
+    }
+
     // Korektor pomijany, gdy barwa jest płaska (oszczędność CPU)
     void routeEq() {
         bool flat = fabsf(eqCfg.gain_low - 1.0f) < 0.01f && fabsf(eqCfg.gain_medium - 1.0f) < 0.01f && fabsf(eqCfg.gain_high - 1.0f) < 0.01f;
@@ -580,7 +675,11 @@ struct Pipeline {
             eqCfg.copyFrom(info);
             eq.begin(eqCfg);
             tool.setAudioInfo(info);
-            if (!i2sStarted || i2sRate != info.sample_rate) { startI2S(info); } // kanały: StereoTool zawsze daje stereo
+            if (!i2sStarted) {
+                startI2S(info);
+            } else if (i2sRate != info.sample_rate) {
+                setI2SRate(info.sample_rate);
+            } // kanały: StereoTool zawsze daje stereo
             char m[64];
             snprintf(m, sizeof(m), "SampleRate=%lu Channels=%u BitsPerSample=%u", (unsigned long)info.sample_rate, info.channels,
                      info.bits_per_sample);
@@ -613,6 +712,15 @@ struct Pipeline {
                 owner->sendInfo(Audio::evt_bitrate, m);
             }
         }
+    }
+
+    bool startDecoder() {
+        enc.begin();
+        if (enc.decoder()) { return true; }
+        enc.end();
+        picoSerial.printf("[pico_audio] dekoder %s nie wystartował – stacja zatrzymana\n", codecName);
+        owner->sendInfo(Audio::evt_log, "dekoder nie wystartował");
+        return false;
     }
 
     void finish(bool eof) {
@@ -961,7 +1069,11 @@ struct Pipeline {
         tool.samplesOut = 0;
         tool.peakL = tool.peakR = 0;
         enc.setDecoder(aacStream ? (AudioDecoder*)&aac : (AudioDecoder*)&mp3);
-        enc.begin();
+        if (!startDecoder()) { // PICO: W13
+            unlock();
+            icy.end();
+            return false;
+        }
         applyVolume();
         applyBalance();
         prebuffering = true;
@@ -1369,7 +1481,11 @@ bool Audio::connecttoFS(fs::FS& fs, const char* path, int32_t fileStartTime) {
     _p->tool.samplesOut = 0;
     _p->tool.peakL = _p->tool.peakR = 0;
     _p->enc.setDecoder(dec);
-    _p->enc.begin();
+    if (!_p->startDecoder()) { // PICO: W13
+        if (_p->file) { _p->file.close(); }
+        _p->unlock();
+        return false;
+    }
     _p->applyVolume();
     _p->applyBalance();
     _p->i2s.getUnderflow(); // skasuj flagę z czasu ciszy przed plikiem
