@@ -225,6 +225,7 @@ void ScrollWidget::setText(const char* txt, const char* format) {
 
 void ScrollWidget::loop() {
     if (_locked) { return; }
+    if (_scrolltime == 0) { return; } // PICO: scrolltime 0 = napis bez przewijania, za dlugi jest uciety (TITLE2_NO_SCROLL)
     if (!_doscroll || _config.textsize == 0 || (dsp.getScrollId() != NULL && dsp.getScrollId() != this)) { return; }
     uint16_t fbl = _fb->ready() ? 0 : _config.left;
     if (_checkDelay(_x == fbl ? _startscrolldelay : _scrolltime, _scrolldelay)) {

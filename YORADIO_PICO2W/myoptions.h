@@ -67,6 +67,15 @@
    ramki WebSocket się przeplatały: przeglądarka „Could not decode a text frame as UTF-8”, strona ustawień pusta. -----*/
 #define NETSERVER_LOOP1
 
+/*----- loop() podczas grania (PICO, 2026-12-23): 1 ms odpoczynku w każdym obiegu (opcja yoRadio, domyślnie 0).
+   Przy 0 loop() kręci się bez przerwy na rdzeniu 0 i spowalnia oba rdzenie (prawdopodobnie wspólna pamięć podręczna
+   flash). Pomiar [usage], Radio Tuba MP3 128k po http: audio 61 -> 49 %, rdzeń 0 bez loop() 50 -> 31 %. -----*/
+#define PL_QUEUE_TICKS 1
+
+/*----- Druga linia napisów, tytuł utworu (PICO, 2026-12-23): 1 = bez przewijania, długi tytuł jest ucięty (mniej pracy
+   rdzenia 1). Zakomentowanie linii (//) przywraca przewijanie. Nazwa stacji i pierwsza linia przewijają się dalej. -----*/
+#define TITLE2_NO_SCROLL 1
+
 /*----- Karta SD (2026-12-05): zwykłe SPI1 – SCK GP10, MOSI GP11, MISO GP12 (platformio.ini, PICO_SD_*), CS GP13.
    Moduł bez pinu wykrywania karty – obecność jak w wersji ESP32 (odczyt sektora, SDManager::cardPresent()). -----*/
 #define SDC_CS 13

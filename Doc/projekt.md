@@ -526,6 +526,10 @@ etapów 01–02. Użytkownik może to jeszcze zmienić.
 | `displays/displayILI9341.cpp` | `begin(TFT_SPI_FREQ)`, gdy zdefiniowane w `myoptions.h` (2026-12-01) | wolniejsze SPI ekranu (12 MHz) przy problemach z zasilaniem; podświetlenie maks. 50 % bez zmian w rdzeniu (`analogWriteRange` w `src/pico/pico_board.cpp`, `BRIGHTNESS_MAX_PERCENT`) |
 | `sdmanager.cpp` | `picoGetNextFileName(root, &isDir)` zamiast `root.getNextFileName(&isDir)` na RP2040 (2026-12-05) | w File arduino-pico nie ma `getNextFileName()` (arduino-esp32 3.x); zamiennik w `pico_compat/src/sd_compat.*` |
 | `netserver.cpp`, `netserver.h` | typ obiektu `websocket`: `PicoAsyncWebSocket` (2 wiersze, 2026-12-01) | wyścig w ESPAsyncWebServer na RP2040 (brak muteksów) – operacje WebSocket w zadaniu lwIP; klasa w `src/AsyncWebServer/ESPAsyncWebServer.h` |
+| `netserver.h` | link w stopce strony `/webboard` → `https://github.com/TomaszOp/RpiPicoYoradio` (1 wiersz, 2026-12-23) | prośba użytkownika; tak samo w `data/www/*.html.gz` (player, options, updform, search, irrecord, dlna) |
+| `displays/conf/displayILI9341conf.h` | przewijanie nazwy stacji, tytułu i pogody co 60 ms z krokiem 2× większym (było 30 ms; 4 wiersze, 2026-12-23) | podobna prędkość, mniej rysowania: ekran zajmował 34–38 % rdzenia 1 (log `[usage]`, Radio Tuba) |
+| `displays/widgets/widgets.cpp`, `displays/conf/displayILI9341conf.h` | `scrolltime` 0 = napis bez przewijania, za długi jest ucięty (1 wiersz w `ScrollWidget::loop()`); włącza to `#define TITLE2_NO_SCROLL 1` w `myoptions.h` dla drugiej linii – tytułu utworu (2026-12-23) | prośba użytkownika: długi tytuł obciążał rdzeń 1 (ekran do 25 %) |
+| `myoptions.h` (poza `src/core`) | `#define PL_QUEUE_TICKS 1` – opcja yoRadio z `player.cpp`, domyślnie 0 (2026-12-23) | `loop()` podczas grania odpoczywa 1 ms w każdym obiegu. Pomiar `[usage]`, Radio Tuba MP3 128k po http, 200 MHz: audio 61 % → 48–49 %, rdzeń 0 razem z `loop()` 100 % → 58 %, RAM bez zmian |
 
 Poza rdzeniem: `src/audioI2S/Audio.h` → `pico_audio`, `src/AsyncWebServer/ESPAsyncWebServer.h` → ESP32Async
 ESPAsyncWebServer + RPAsyncTCP, pominięte katalogi (`network/` DLNA, `boards/`, `IRremoteESP8266/`,

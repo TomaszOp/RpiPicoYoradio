@@ -12,6 +12,12 @@
 // wysyłało (prawdopodobnie rdzeń 0 stoi z wyłączonymi przerwaniami). Dlatego raport jest najpierw zapisywany w RAM,
 // który przetrwa restart (__uninitialized_ram), a gdy loop() stoi 20 s, hangmon sam restartuje Pico
 // (watchdog_reboot) i po starcie wypisuje zapisany raport.
+//
+// Flaga -DSHOW_LOG_USAGE (platformio.ini, 2026-12-23): to samo zadanie co 5 s wypisuje obciążenie rdzeni i wolną pamięć.
+#if defined(SHOW_LOG_USAGE) && !(defined(PICO_HANG_MONITOR) && PICO_HANG_MONITOR)
+#warning "SHOW_LOG_USAGE wymaga -DPICO_HANG_MONITOR=1 - log obciazenia nie bedzie wypisywany"
+#endif
+
 #if defined(PICO_HANG_MONITOR) && PICO_HANG_MONITOR
 
 #include <Arduino.h>
@@ -26,6 +32,8 @@
 extern "C" __attribute__((weak)) const char* picoHangNetPhase() { return nullptr; }
 typedef void (*PicoHangPrintf)(const char* fmt, ...);
 extern "C" __attribute__((weak)) void picoHangReport(PicoHangPrintf) {}
+// Stan strumienia do linii [usage] (pico_audio); pusty napis, gdy nie gra strumień
+extern "C" __attribute__((weak)) void picoUsageStream(char* buf, size_t len) { if (len) { buf[0] = 0; } }
 
 namespace {
 
@@ -138,6 +146,60 @@ void buildReport(uint32_t stallMs, UBaseType_t n, configRUN_TIME_COUNTER_TYPE to
     g_rptMagic = REPORT_MAGIC;
 }
 
+#ifdef SHOW_LOG_USAGE
+const uint32_t USAGE_EVERY_MS = 5000;
+
+// Suma czasu CPU zadań przypisanych do rdzenia (maska 1 = rdzeń 0, 2 = rdzeń 1). Liczymy zadania, a nie zadania IDLE:
+// te nie są przypisane do rdzeni i mogą się zamieniać. loop() („CORE0”) osobno – gdy radio gra, kręci się bez przerwy
+// (PL_QUEUE_TICKS = 0 w player.cpp) i zabiera cały wolny czas rdzenia 0; to nie jest przeciążenie.
+// Wołane co TICK_MS, przed zapisaniem g_prevRun (korzysta z tych samych poprzednich liczników).
+void usageTick(UBaseType_t n, uint32_t totalDelta, TaskHandle_t loopTask, bool loopAlive) {
+    static uint32_t total, core0, core1, loopRun, audio, dsp, other;
+    static uint32_t minFree = UINT32_MAX;
+    if (g_prevCount == 0) { return; } // pierwszy pomiar – brak poprzednich liczników
+    const TaskHandle_t idle0 = xTaskGetIdleTaskHandleForCore(0), idle1 = xTaskGetIdleTaskHandleForCore(1);
+    for (UBaseType_t i = 0; i < n; i++) {
+        const TaskStatus_t& t = g_st[i];
+        if (t.xHandle == idle0 || t.xHandle == idle1) { continue; }
+        uint32_t d = t.ulRunTimeCounter;
+        for (int j = 0; j < g_prevCount; j++) {
+            if (g_prevNum[j] == t.xTaskNumber) {
+                d -= g_prevRun[j];
+                break;
+            }
+        }
+        if (t.xHandle == loopTask) {
+            loopRun += d;
+        } else if (t.uxCoreAffinityMask == 1u) {
+            core0 += d;
+        } else if (t.uxCoreAffinityMask == 2u) {
+            core1 += d;
+            if (strcmp(t.pcTaskName, "audio") == 0) { audio += d; }
+            if (strcmp(t.pcTaskName, "DspTask") == 0) { dsp += d; }
+        } else {
+            other += d; // zadania bez przypisanego rdzenia (np. timery FreeRTOS)
+        }
+    }
+    total += totalDelta;
+    if (total < USAGE_EVERY_MS * 1000u) { return; } // liczniki czasu w us
+    auto pct = [](uint32_t v) { return (unsigned)(((uint64_t)v * 100 + total / 2) / total); };
+    char oth[24] = "";
+    if (pct(other)) { snprintf(oth, sizeof(oth), " | inne %u%%", pct(other)); }
+    // Gdy loop() stoi, nie pytamy o pamięć (blokada sterty mogłaby zatrzymać też strażnika)
+    char mem[56] = "RAM: loop() stoi";
+    if (loopAlive) {
+        uint32_t f = (uint32_t)rp2040.getFreeHeap();
+        if (f < minFree) { minFree = f; }
+        snprintf(mem, sizeof(mem), "RAM wolne %lu KB, min %lu KB", (unsigned long)(f / 1024), (unsigned long)(minFree / 1024));
+    }
+    char str[128] = "";
+    picoUsageStream(str, sizeof(str));
+    picoSerial.printf("[usage] rdzeń0: %u%% + loop %u%% | rdzeń1: %u%% (audio %u%%, ekran %u%%)%s | %s%s\n", pct(core0), pct(loopRun),
+                      pct(core1), pct(audio), pct(dsp), oth, mem, str);
+    total = core0 = core1 = loopRun = audio = dsp = other = 0;
+}
+#endif
+
 void hangTask(void*) {
     vTaskDelay(pdMS_TO_TICKS(1000));
     // Po restarcie port USB (ttyACM) znika i monitor podłącza się ponownie dopiero po chwili (inaczej niż na ESP32
@@ -187,6 +249,9 @@ void hangTask(void*) {
             watchdog_reboot(0, 0, 10); // po starcie printPrevious() wypisze raport z RAM
             for (;;) {}
         }
+#ifdef SHOW_LOG_USAGE
+        usageTick(n, total - lastTotal, loopTask, loopIdleMs == 0);
+#endif
         for (UBaseType_t i = 0; i < n && i < (UBaseType_t)MAX_TASKS; i++) {
             g_prevNum[i] = g_st[i].xTaskNumber;
             g_prevRun[i] = g_st[i].ulRunTimeCounter;

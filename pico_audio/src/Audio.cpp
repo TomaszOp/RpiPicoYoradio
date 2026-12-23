@@ -1086,6 +1086,28 @@ extern "C" void picoHangReport(void (*out)(const char* fmt, ...)) {
 #endif
 }
 
+// Log obciążenia [usage] (pico_compat, -DSHOW_LOG_USAGE): bufor strumienia, szybkość sieci i przerwy od poprzedniej linii.
+// Tylko odczyt liczników – nie wpływa na odtwarzanie.
+extern "C" void picoUsageStream(char* buf, size_t len) {
+    if (!len) { return; }
+    buf[0] = 0;
+#if PICO_AUDIO_STREAMS
+    pico_audio::Pipeline* p = pico_audio::g_lastPipeline;
+    if (!p || !p->isStream || !p->running || !p->ring.size) { return; }
+    static uint32_t lastMs = 0, lastBytes = 0, lastEmpty = 0, lastI2s = 0;
+    uint32_t now = millis(), bytes = p->netBytes, empty = p->streamUnderflows, i2s = p->tool.underruns;
+    uint32_t dt = now - lastMs;
+    uint32_t kbps = dt ? (uint32_t)((uint64_t)(bytes - lastBytes) * 8 / dt) : 0;
+    snprintf(buf, len, " | bufor %u%%, sieć %lu kb/s, pusty bufor %lux, przerwy I2S %lu, wznowienia %lu",
+             (unsigned)(p->ring.filled() * 100 / p->ring.size), (unsigned long)kbps, (unsigned long)(empty - lastEmpty),
+             (unsigned long)(i2s - lastI2s), (unsigned long)p->reconnects);
+    lastMs = now;
+    lastBytes = bytes;
+    lastEmpty = empty;
+    lastI2s = i2s;
+#endif
+}
+
 Audio::Audio(uint8_t i2sPort) : _p(new pico_audio::Pipeline(this)) {
     (void)i2sPort;
     pico_audio::g_lastPipeline = _p;
