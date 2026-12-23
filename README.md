@@ -29,7 +29,7 @@ This port continues a chain of forks of yoRadio:
    e2002/yoradio; board pins and drivers from
    [waveshareteam/ESP32-S3-Touch-LCD-1.54](https://github.com/waveshareteam/ESP32-S3-Touch-LCD-1.54)),
 4. this project – the code of step 3 ported to the Raspberry Pi Pico 2 W (`YORADIO_PICO2W`) plus the wrapper
-   libraries `pico_compat`, `pico_audio`, `pico_compat_flash` and `pico_irremote`.
+   libraries `pico_compat`, `pico_audio`, `pico_compat_flash`, `pico_irremote` and `pico_wifi`.
 
 All credit for yoRadio itself goes to its authors; changes made for the Pico are marked `PICO` in the code and listed
 in `Doc/projekt.md`.
@@ -59,6 +59,7 @@ Platform: PlatformIO, arduino-pico 6.4.0 (pinned), FreeRTOS SMP (both cores).
 | `pico_compat_flash` | frozen copy of `pico_compat` from 2026-11-30 (settings stored in flash only), kept for older tests |
 | `pico_audio` | the `Audio` class (ESP32-audioI2S interface) on arduino-audio-tools |
 | `pico_irremote` | IRremoteESP8266 2.9.0 (copy from yoRadio) with IR reception on the Pico (hardware alarm instead of the ESP32 timer) |
+| `pico_wifi` | the `WiFi` library from arduino-pico 6.4.0 with a fix for hangs when changing stations (`ClientContext.h`, see `pico_wifi/README.md`) |
 | `pico_tests` | test programs, one per stage |
 | `Doc/projekt.md` | project log: decisions, test results, workarounds, pin map (Polish) |
 | `Doc/analiza_*.md`, `Doc/cel_projektu.md`, `Doc/zaleznosci_esp32.md` | initial analyses (Polish) |
@@ -228,10 +229,19 @@ yoRadio web page (IR settings); the code values are the same as on the ESP32.
 
 ```bash
 cd YORADIO_PICO2W
-pio run -e pico2w_200mhz -t uploadfs   # web pages and station list (once; overwrites saved Wi-Fi)
-pio run -e pico2w_200mhz -t upload     # program
+pio run -e pico2w_250mhz -t uploadfs   # web pages and station list (once; overwrites saved Wi-Fi)
+pio run -e pico2w_250mhz -t upload     # program
 pio device monitor -f time
 ```
+
+| Environment | Clock | Notes |
+|---|---|---|
+| **`pico2w_250mhz`** | 250 MHz (overclocked) | **recommended**, default in `platformio.ini`; the most CPU headroom, needed for smooth AAC stations at 48 kHz (measured on a 96 kbit/s station: audio 74–78 % of core 1, no I2S gaps; at 200 MHz up to 98 % with gaps) |
+| `pico2w_200mhz` | 200 MHz | use it if the board is unstable at 250 MHz (restarts, crackles, Wi-Fi problems) |
+| `pico2w` | 150 MHz | standard Pico 2 W clock, the least CPU headroom |
+
+250 MHz is above the standard clock of the Pico 2 W, so not every board has to run stably with it; the core
+voltage is not raised. If the board does not start, hold BOOTSEL while connecting USB and upload `pico2w_200mhz`.
 
 Wi-Fi credentials are entered in the yoRadio access-point mode (they are not stored in the repository).
 
@@ -239,7 +249,7 @@ Wi-Fi credentials are entered in the yoRadio access-point mode (they are not sto
 
 | Library | Author | Licence | Used for |
 |---|---|---|---|
-| [arduino-pico](https://github.com/earlephilhower/arduino-pico) 6.4.0 | Earle F. Philhower III | LGPL-2.1 | Arduino core for RP2040/RP2350 (with FreeRTOS SMP) |
+| [arduino-pico](https://github.com/earlephilhower/arduino-pico) 6.4.0 | Earle F. Philhower III | LGPL-2.1 | Arduino core for RP2040/RP2350 (with FreeRTOS SMP); modified copy of its `WiFi` library in `pico_wifi` |
 | [arduino-audio-tools](https://github.com/pschatzmann/arduino-audio-tools) 1.2.6 | Phil Schatzmann | GPL-3.0 | streams, I2S output (inside `pico_audio`) |
 | [arduino-libhelix](https://github.com/pschatzmann/arduino-libhelix) 0.9.4 | Phil Schatzmann | GPL-3.0; Helix decoder: RealNetworks RPSL | MP3/AAC decoding |
 | [ESPAsyncWebServer](https://github.com/ESP32Async/ESPAsyncWebServer) 3.12.1 | ESP32Async (originally me-no-dev) | LGPL-3.0 | web server and WebSocket |
@@ -257,7 +267,8 @@ original authors and licences, as in the ESP32 version.
 yoRadio ([e2002/yoradio](https://github.com/e2002/yoradio), [VaraiTamas/yoRadio](https://github.com/VaraiTamas/yoRadio))
 is licensed under the **GNU General Public License v3.0**, so this port (`YORADIO_PICO2W`) is distributed under the same
 licence. The wrapper libraries `pico_compat` and `pico_audio` are **GPL-3.0-or-later**; `pico_irremote` keeps the
-LGPL-2.1 of IRremoteESP8266 (`pico_irremote/LICENSE`). Full text: [`LICENSE`](LICENSE).
+LGPL-2.1 of IRremoteESP8266 (`pico_irremote/LICENSE`) and `pico_wifi` the LGPL-2.1 of arduino-pico
+(`pico_wifi/LICENSE`). Full text: [`LICENSE`](LICENSE).
 The libraries listed above keep their own licences.
 
 ---
@@ -285,7 +296,7 @@ Ten port jest kolejnym ogniwem łańcucha forków yoRadio:
    VaraiTamas/yoRadio 0.8.8 dla płytki Waveshare ESP32-S3-Touch-LCD-1.54 (część kodu ekranu z e2002/yoradio; piny
    i sterowniki płytki z [waveshareteam/ESP32-S3-Touch-LCD-1.54](https://github.com/waveshareteam/ESP32-S3-Touch-LCD-1.54)),
 4. ten projekt – kod z kroku 3 przeniesiony na Raspberry Pi Pico 2 W (`YORADIO_PICO2W`) oraz biblioteki-nakładki
-   `pico_compat`, `pico_audio`, `pico_compat_flash` i `pico_irremote`.
+   `pico_compat`, `pico_audio`, `pico_compat_flash`, `pico_irremote` i `pico_wifi`.
 
 Zasługi za samo yoRadio należą do jego autorów; zmiany zrobione dla Pico są oznaczone w kodzie `PICO` i opisane
 w `Doc/projekt.md`.
@@ -315,6 +326,7 @@ Platforma: PlatformIO, arduino-pico 6.4.0 (przypięte), FreeRTOS SMP (oba rdzeni
 | `pico_compat_flash` | zamrożona kopia `pico_compat` z 2026-11-30 (ustawienia tylko we flash), dla starszych testów |
 | `pico_audio` | klasa `Audio` (interfejs ESP32-audioI2S) na arduino-audio-tools |
 | `pico_irremote` | IRremoteESP8266 2.9.0 (kopia z yoRadio) z odbiorem IR na Pico (alarm sprzętowy zamiast timera ESP32) |
+| `pico_wifi` | biblioteka `WiFi` z arduino-pico 6.4.0 z poprawką zawieszeń przy zmianie stacji (`ClientContext.h`, opis w `pico_wifi/README.md`) |
 | `pico_tests` | programy testowe, po jednym na etap |
 | `Doc/projekt.md` | dziennik projektu: decyzje, wyniki testów, obejścia, mapa pinów |
 | `Doc/analiza_*.md`, `Doc/cel_projektu.md`, `Doc/zaleznosci_esp32.md` | analizy początkowe |
@@ -488,10 +500,19 @@ na stronie www yoRadio (ustawienia IR); wartości kodów są takie same jak na E
 
 ```bash
 cd YORADIO_PICO2W
-pio run -e pico2w_200mhz -t uploadfs   # strona WWW i lista stacji (raz; nadpisuje zapisane sieci Wi-Fi)
-pio run -e pico2w_200mhz -t upload     # program
+pio run -e pico2w_250mhz -t uploadfs   # strona WWW i lista stacji (raz; nadpisuje zapisane sieci Wi-Fi)
+pio run -e pico2w_250mhz -t upload     # program
 pio device monitor -f time
 ```
+
+| Środowisko | Zegar | Uwagi |
+|---|---|---|
+| **`pico2w_250mhz`** | 250 MHz (przetaktowanie) | **zalecane**, domyślne w `platformio.ini`; największy zapas mocy, potrzebny do płynnego grania stacji AAC 48 kHz (pomiar na stacji 96 kbit/s: audio 74–78 % rdzenia 1, bez przerw I2S; przy 200 MHz do 98 % i przerwy) |
+| `pico2w_200mhz` | 200 MHz | gdy płytka działa niestabilnie przy 250 MHz (restarty, trzaski, problemy z Wi-Fi) |
+| `pico2w` | 150 MHz | standardowy zegar Pico 2 W, najmniejszy zapas mocy |
+
+250 MHz to więcej niż standardowy zegar Pico 2 W, więc nie każda płytka musi działać z nim stabilnie; napięcie
+rdzenia nie jest podnoszone. Jeśli płytka nie startuje, przytrzymaj BOOTSEL przy podłączaniu USB i wgraj `pico2w_200mhz`.
 
 Dane sieci Wi-Fi podaje się w trybie punktu dostępowego yoRadio (nie są przechowywane w repozytorium).
 
@@ -499,7 +520,7 @@ Dane sieci Wi-Fi podaje się w trybie punktu dostępowego yoRadio (nie są przec
 
 | Biblioteka | Autor | Licencja | Do czego |
 |---|---|---|---|
-| [arduino-pico](https://github.com/earlephilhower/arduino-pico) 6.4.0 | Earle F. Philhower III | LGPL-2.1 | rdzeń Arduino dla RP2040/RP2350 (z FreeRTOS SMP) |
+| [arduino-pico](https://github.com/earlephilhower/arduino-pico) 6.4.0 | Earle F. Philhower III | LGPL-2.1 | rdzeń Arduino dla RP2040/RP2350 (z FreeRTOS SMP); zmieniona kopia jego biblioteki `WiFi` w `pico_wifi` |
 | [arduino-audio-tools](https://github.com/pschatzmann/arduino-audio-tools) 1.2.6 | Phil Schatzmann | GPL-3.0 | strumienie, wyjście I2S (wewnątrz `pico_audio`) |
 | [arduino-libhelix](https://github.com/pschatzmann/arduino-libhelix) 0.9.4 | Phil Schatzmann | GPL-3.0; dekoder Helix: RealNetworks RPSL | dekodowanie MP3/AAC |
 | [ESPAsyncWebServer](https://github.com/ESP32Async/ESPAsyncWebServer) 3.12.1 | ESP32Async (pierwotnie me-no-dev) | LGPL-3.0 | serwer WWW i WebSocket |
@@ -517,5 +538,6 @@ autorów i licencje, jak w wersji ESP32.
 yoRadio ([e2002/yoradio](https://github.com/e2002/yoradio), [VaraiTamas/yoRadio](https://github.com/VaraiTamas/yoRadio))
 jest na licencji **GNU General Public License v3.0**, więc ten port (`YORADIO_PICO2W`) jest udostępniany na tej samej
 licencji. Biblioteki-nakładki `pico_compat` i `pico_audio`: **GPL-3.0-or-later**; `pico_irremote` zachowuje
-LGPL-2.1 biblioteki IRremoteESP8266 (`pico_irremote/LICENSE`). Pełny tekst: [`LICENSE`](LICENSE).
+LGPL-2.1 biblioteki IRremoteESP8266 (`pico_irremote/LICENSE`), a `pico_wifi` LGPL-2.1 z arduino-pico
+(`pico_wifi/LICENSE`). Pełny tekst: [`LICENSE`](LICENSE).
 Wymienione wyżej biblioteki zachowują własne licencje.

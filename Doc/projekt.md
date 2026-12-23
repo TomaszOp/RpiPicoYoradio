@@ -96,6 +96,7 @@ poprawiono, i powtórzyć wskazany test.
 | W10 | `pico_audio/src/Audio.cpp`: `AUDIO_I2S_BUF_FRAMES/COUNT` (3 × 4096) | zapis do flash wyłącza przerwania na obu rdzeniach (56–59 ms), przerwanie DMA I2S musi zdążyć w czasie jednego bufora | — (właściwość sprzętu i rdzenia) | stałe (do dostrojenia, „Do dostrojenia” pkt 1) | test 07a: `1`, `2` w trakcie odtwarzania, bez trzasków |
 | W11 | `pico_audio/src/Audio.cpp`: `Pipeline::quickAck()`, `AUDIO_TCP_QUICKACK` (domyślnie 0 – wyłączone) | próba: natychmiastowe ACK TCP dla SomaFM po HTTPS (ok. 28 kbit/s) – **nie pomogła** (dane dalej co ok. 175 ms po ok. 600 B), po włączeniu raz zawiesił się cały układ | — | eksperyment; do usunięcia, jeśli przyczyna SomaFM HTTPS okaże się inna | test 07b: stacje 6 i 8 |
 | W12 | `pico_wifi/` (kopia biblioteki WiFi z arduino-pico 6.4.0): `src/include/ClientContext.h` – `unref()`, `discard_received()`, `_consume()` w zadaniu LWIP (2026-12-23) | zmiana listy odebranych danych bez blokady: pakiet odebrany w chwili zamykania połączenia trafiał do zwolnionego pbuf; prawdopodobna przyczyna zawieszeń przy zmianie stacji (hangmon: LWIP 97 % rdzenia 0) | brak zgłoszenia; w master (2026-12-23) bez zmian | usunąć katalog i wpis `WiFi=symlink://../pico_wifi`, gdy arduino-pico to naprawi; **przy każdej nowej wersji arduino-pico odświeżyć kopię** | 30–40 szybkich przełączeń Tuba ↔ Yanosik (do zrobienia); w razie zawieszenia raport podaje położenie LWIP (PC/LR) |
+| W13 | `pico_audio/src/Audio.cpp`: klasy `GuardedAac` i `SafeAACDecoder` – do dekodera AAC trafiają tylko całe ramki ADTS, za którymi widać nagłówek następnej ramki tego samego strumienia; gdy bufor nie przyjmuje danych, reset (2026-12-23) | arduino-libhelix 0.9.4 i arduino-audio-tools 1.2.6: na uszkodzonych danych AAC pętla bez końca w `CodecAACHelix::write()` (pełny bufor ramki nie jest opróżniany) i w samym Helixie, także odczyt poza buforem. Objaw na Pico: audio 99 % rdzenia 1 w „dekodowanie”, stoi `loop()` | brak zgłoszenia | gdy biblioteki to naprawią: `SafeAACDecoder` -> `AACDecoderHelix` | komputer, próbki Yanosika, 6 rodzajów danych po 300 prób: stary kod – 577 pętli w `write()`, 4 w dekoderze, 9 błędów pamięci; nowy – 0 pętli w `write()`, zostaje 2/300 przy pojedynczych zmienionych bajtach wewnątrz ramki (błąd samego Helixa; usunięcie wymaga lokalnej kopii libhelix). Pico: do zrobienia (szybkie przełączanie Yanosik ↔ Tuba, linie `[pico_audio] AAC:` w logu) |
 
 ## Ustalenia
 
@@ -543,6 +544,13 @@ format z `AudioInfo()`, czyli domyślnie 44100 Hz / stereo / 16 bitów, więc dl
 i po stacji 48 kHz (np. Radio Yanosik) I2S zostawało na 48 kHz: dźwięk ok. 9 % za szybki, bufor strumienia malał (log
 `[usage]`, Radio Tuba: 97 → 65 % w 15 s przy sieci 127–129 kb/s). Teraz pierwsza zdekodowana ramka każdej stacji i pliku
 zawsze ustawia potok i I2S (`infoApplied`). Skompilowane; test na Pico: do zrobienia (Yanosik, potem Tuba).
+
+**Środowisko `pico2w_250mhz`** (2026-12-23, próba na prośbę użytkownika): jak `pico2w_200mhz`, ale zegar 250 MHz, żeby
+dać zapas dla HE-AAC (Radio Yanosik: audio do 98 % rdzenia 1 przy 200 MHz). Od 250 MHz arduino-pico zwalnia magistralę
+układu Wi-Fi (dzielnik 4 zamiast 2); napięcia rdzenia na RP2350 nie podnosi. Test użytkownika na Pico (2026-12-23), Radio Yanosik (AAC 48 kHz), log `[usage]`:
+audio 74–78 % (przy 200 MHz 94–98 %), rdzeń 1 razem 86–92 %, przerwy I2S 0 (przy 200 MHz 3–4 na 5 s), bufor 67–86 %.
+Decyzja użytkownika: wersja zalecana i domyślna (`default_envs`); `pico2w_200mhz` zostaje jako zapasowa.
+Długi test (godziny, temperatura): brak wyniku.
 
 **Etap 11 – podział** (zatwierdzony 2026-11-29; na początek bez ekranu: WWW + radio + ustawienia)
 

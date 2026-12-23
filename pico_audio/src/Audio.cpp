@@ -242,6 +242,116 @@ class PicoICYStream : public ICYStream {
 };
 #endif
 
+// PICO: WORKAROUND(W13), patrz projekt.md. Dekoder AAC Helix nie jest odporny na złe dane: przy niepełnej albo przypadkowej
+// „ramce” potrafi zapętlić się bez końca (budowa tablic SBR w HE-AAC: CalcFreqTables) lub czytać daleko poza buforem.
+// Dodatkowo CodecAACHelix::write() w audio-tools kręci się bez wyjścia, gdy pełny bufor ramki nie jest opróżniany.
+// Objaw 2026-12-23 (szybkie przełączanie Yanosik/Tuba): zadanie audio 99 % rdzenia 1 w „dekodowanie”, potem stoi loop().
+// Dlatego do AACDecode() trafiają tylko całe ramki ADTS: poprawny nagłówek i zaraz za ramką nagłówek tego samego strumienia.
+// AAC-GUARD-BEGIN (ten fragment jest też testowany na komputerze)
+class GuardedAac : public libhelix::AACDecoderHelix {
+  public:
+    ~GuardedAac() { end(); } // tutaj, bo w destruktorze klasy bazowej działałoby już jej decode() bez sprawdzania
+    uint32_t skipped = 0, badFrames = 0, goodFrames = 0; // pominięte bajty, ramki odrzucone przez dekoder, zdekodowane
+    void clearInput() {
+        frame_buffer.reset();
+        if (decoder) { AACFlushCodec(decoder); }
+    }
+
+  protected:
+    static const int HDR = 7;       // nagłówek ADTS bez CRC
+    static const int MAX_LEN = 2048; // ramka + następny nagłówek muszą zmieścić się w buforze (2100 B); AAC stereo <= 1536 B
+    static bool header(const uint8_t* h) { // ADTS, AAC-LC, znana częstotliwość, do 2 kanałów (0 = opis w ramce), sensowna długość
+        int ch = ((h[2] & 1) << 2) | (h[3] >> 6);
+        return h[0] == 0xFF && (h[1] & 0xF6) == 0xF0 && (h[2] >> 6) == 1 && ((h[2] >> 2) & 15) < 12 && ch <= 2 &&
+               length(h) > HDR && length(h) <= MAX_LEN;
+    }
+    static int length(const uint8_t* h) { return ((h[3] & 3) << 11) | (h[4] << 3) | (h[5] >> 5); }
+    static bool sameStream(const uint8_t* a, const uint8_t* b) {
+        return a[0] == b[0] && a[1] == b[1] && a[2] == b[2] && (a[3] & 0xC0) == (b[3] & 0xC0);
+    }
+    // Ustawia początek bufora na sprawdzonej ramce. Zwraca jej długość albo 0, gdy trzeba więcej danych.
+    int align() {
+        const uint8_t* d = frame_buffer.data();
+        int n = frame_buffer.available(), i = 0, len = 0;
+        for (; n - i >= HDR; i++) {
+            if (!header(d + i)) { continue; }
+            int l = length(d + i);
+            if (n - i < l + HDR) { break; } // nie widać jeszcze następnego nagłówka: czekamy na dane
+            if (header(d + i + l) && sameStream(d + i, d + i + l)) {
+                len = l;
+                break;
+            }
+        }
+        if (i > 0) {
+            skipped += i;
+            frame_buffer.clearArray(i);
+        }
+        return len;
+    }
+    // Pętla biblioteki (writeChunk) dekoduje, dopóki available() >= ta wartość
+    int minFrameBufferSize() override {
+        int len = align();
+        return len ? len : frame_buffer.available() + 1;
+    }
+    // Dekoduje dokładnie jedną ramkę ADTS i zawsze ją zużywa. -1 = za mało danych (także przy flush() w end()).
+    int decode() override {
+        int len = align();
+        if (!len) { return -1; }
+        uint8_t* data = frame_buffer.data();
+        int blocks = (data[6] & 3) + 1, left = len;
+        for (int b = 0; b < blocks; b++) {
+            if (left <= 0 || AACDecode(decoder, &data, &left, (short*)pcm_buffer.data()) != 0) {
+                badFrames++;
+                AACFlushCodec(decoder); // stan po błędzie nie przechodzi na następną ramkę
+                return len;
+            }
+            _AACFrameInfo fi;
+            AACGetLastFrameInfo(decoder, &fi);
+            provideResult(fi);
+        }
+        goodFrames++;
+        return len;
+    }
+};
+// AAC-GUARD-END
+
+class SafeAACDecoder : public AACDecoderHelix {
+  public:
+    SafeAACDecoder() {
+        delete aac;
+        aac = g = new GuardedAac();
+        aac->setReference(this);
+    }
+    size_t write(const uint8_t* data, size_t len) override {
+        size_t done = 0;
+        uint32_t skip0 = g->skipped, bad0 = g->badFrames;
+        while (done < len) {
+            size_t w = g->write(data + done, len - done);
+            done += w;
+            if (w == 0) { // nie powinno się zdarzyć; bez tego pętla nie miałaby końca
+                g->clearInput();
+                picoSerial.printf("[pico_audio] AAC: dekoder zablokowany, reset nr %lu\n", (unsigned long)++resets);
+                break;
+            }
+        }
+        // Pominięte bajty przed pierwszą ramką są normalne (wejście w środek strumienia); później oznaczają uszkodzone dane.
+        if (g->goodFrames && (g->skipped != skip0 || g->badFrames != bad0) && millis() - logMs > 1000) {
+            logMs = millis();
+            picoSerial.printf("[pico_audio] AAC: uszkodzone dane, pominięto %lu B, złe ramki %lu\n",
+                              (unsigned long)(g->skipped - skip0), (unsigned long)(g->badFrames - bad0));
+        }
+        return len;
+    }
+    bool begin() override {
+        g->skipped = g->badFrames = g->goodFrames = 0;
+        return AACDecoderHelix::begin();
+    }
+
+  private:
+    GuardedAac* g = nullptr;
+    uint32_t resets = 0, logMs = 0;
+};
+
 struct Pipeline {
     Audio* owner;
     SemaphoreHandle_t mux;
@@ -254,7 +364,7 @@ struct Pipeline {
     ConfigEqualizer3Bands eqCfg;
     VolumeStream vol{eq};
     MP3DecoderHelix mp3;
-    AACDecoderHelix aac;
+    SafeAACDecoder aac; // PICO: W13
     EncodedAudioStream enc{&vol, &mp3};
     File file;
     // WORKAROUND(W9): patrz projekt.md, „WAŻNE: obejścia do usunięcia”.
