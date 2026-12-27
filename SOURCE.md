@@ -222,7 +222,9 @@ The files in `data/www` are gzip-compressed (except `theme.css`): unpack, edit a
 | KY-040 encoder, IR remote | works |
 | SD and EEPROM pins taken from `myoptions.h` | works |
 | Overclocking to 250 MHz | works, measured on a 48 kHz AAC station; no long-run or temperature test |
-| Fixes W12, W13 and W14, sample rate after a station change, "largest block" in `[usage]` | **compile, but not yet confirmed on the Pico** |
+| Quick station changes (fixes W12 and W13, sample rate after a change) | works |
+| Start to "Ready!" after every power-on (fix W14) | works |
+| "Largest block" in `[usage]` | **compiles, but not yet confirmed on the Pico** |
 | Weather, joining a second saved network when the first one is missing | code is compiled in; no test result recorded |
 | Touch (XPT2046) | not enabled; the panel itself passed test 05 |
 | mDNS (`name.local`) | stub; use the IP address |
@@ -412,9 +414,7 @@ arm-none-eabi-addr2line -e .pio/build/pico2w_250mhz/firmware.elf -f -C <address>
 
 **To confirm on the Pico**
 
-- W14: about 20 starts, each reaching "Ready!".
-- W12 and W13: 30–40 quick changes between an AAC 48 kHz and an MP3 44.1 kHz station. Watch `największy blok` and the pitch of the
-  sound after each change.
+- "Largest block" in `[usage]`: check that `największy blok` shows a sensible value and does not keep falling.
 
 **Known problems**
 

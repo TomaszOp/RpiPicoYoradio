@@ -220,7 +220,9 @@ Pliki w `data/www` są spakowane gzipem (oprócz `theme.css`): rozpakuj, zmień 
 | Enkoder KY-040, pilot IR | działa |
 | Piny SD i EEPROM brane z `myoptions.h` | działa |
 | Przetaktowanie do 250 MHz | działa, zmierzone na stacji AAC 48 kHz; bez testu długotrwałego i pomiaru temperatury |
-| Poprawki W12, W13 i W14, częstotliwość próbkowania po zmianie stacji, „największy blok” w `[usage]` | **kompilują się, ale nie są jeszcze potwierdzone na Pico** |
+| Szybka zmiana stacji (poprawki W12 i W13, częstotliwość próbkowania po zmianie) | działa |
+| Start do „Ready!” po każdym włączeniu zasilania (poprawka W14) | działa |
+| „Największy blok” w `[usage]` | **kompiluje się, ale nie jest jeszcze potwierdzony na Pico** |
 | Pogoda, łączenie z drugą zapisaną siecią, gdy brakuje pierwszej | kod jest skompilowany; brak zapisanego wyniku testu |
 | Dotyk (XPT2046) | niewłączony; sam panel przeszedł test 05 |
 | mDNS (`nazwa.local`) | zaślepka; użyj adresu IP |
@@ -411,9 +413,7 @@ arm-none-eabi-addr2line -e .pio/build/pico2w_250mhz/firmware.elf -f -C <adres>
 
 **Do potwierdzenia na Pico**
 
-- W14: około 20 startów, każdy do komunikatu „Ready!”.
-- W12 i W13: 30–40 szybkich zmian między stacją AAC 48 kHz a MP3 44,1 kHz. Obserwuj `największy blok` i wysokość dźwięku po każdej
-  zmianie.
+- „Największy blok” w `[usage]`: sprawdź, czy `największy blok` pokazuje sensowną wartość i nie maleje stale.
 
 **Znane problemy**
 
