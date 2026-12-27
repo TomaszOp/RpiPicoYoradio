@@ -247,7 +247,7 @@ class PicoICYStream : public ICYStream {
 //    zmianie stacji już po zestawieniu połączenia. Po przełączeniach takiego bloku nie było mimo ponad 100 KB wolnych:
 //    dekoder nie startował, biblioteka tego nie zgłaszała i odrzucała wszystkie dane (2026-12-23: cisza, wcześniej pętla
 //    bez końca w CodecAACHelix::write() i zawieszenie). Dlatego jedna stała pamięć, wspólna dla AAC i MP3 (nigdy naraz).
-// 2. Złe dane. Helix AAC przy niepełnej lub przypadkowej „ramce” potrafi się zapętlić albo czytać poza buforem. Do
+// 2. Złe dane (MP3: patrz ArenaMp3::decode()). Helix AAC przy niepełnej lub przypadkowej „ramce” potrafi się zapętlić albo czytać poza buforem. Do
 //    AACDecode() trafiają tylko całe ramki ADTS: poprawny nagłówek i zaraz za ramką nagłówek tego samego strumienia.
 // AAC-GUARD-BEGIN (ten fragment jest też testowany na komputerze)
 class DecoderArena {
@@ -369,6 +369,12 @@ class ArenaMp3 : public libhelix::MP3DecoderHelix {
     ~ArenaMp3() { end(); }
 
   protected:
+    // Ramki „free format” (bez podanej przepływności, indeks 0) pomijamy: w radiu praktycznie nie występują, a przypadkowe
+    // bajty wzięte za taki nagłówek (odbiór od środka ramki) dawały w MP3Decode() rozmiar -1 i memcpy() poza pamięć.
+    int decode() override {
+        if (frame_buffer.available() >= 4 && (frame_buffer.data()[2] >> 4) == 0) { return -2; } // szukaj następnego nagłówka
+        return libhelix::MP3DecoderHelix::decode();
+    }
     bool allocateDecoder() override { // MP3InitDecoder() bierze pamięć przez helix_malloc() -> __wrap_helix_malloc()
         if (!decoder && !DecoderArena::take(this)) { return false; }
         if (libhelix::MP3DecoderHelix::allocateDecoder()) { return true; }

@@ -6,11 +6,27 @@
 #include <FreeRTOS.h>
 #include <semphr.h>
 
+#include "pin_config.h"
 #include "spi_wire_compat.h"
+
+// PICO (2026-12-27): piny domyślne; program może podać własną wersję sdPins() (pin_config.h)
+#ifndef PICO_SD_SCK
+#define PICO_SD_SCK 10
+#endif
+#ifndef PICO_SD_MOSI
+#define PICO_SD_MOSI 11
+#endif
+#ifndef PICO_SD_MISO
+#define PICO_SD_MISO 12
+#endif
 
 using namespace fs;
 
 namespace pico_compat {
+
+__attribute__((weak)) SdPins sdPins() {
+    return {PICO_SD_SCK, PICO_SD_MOSI, PICO_SD_MISO};
+}
 
 static SemaphoreHandle_t g_sdMux = nullptr;
 
@@ -239,7 +255,8 @@ bool SDFS::begin(uint8_t ssPin, HardwareSPI& spi, uint32_t frequency, const char
     _sd->end(); // ponowne begin() po wyjęciu karty musi zainicjować kartę od nowa
 #if defined(PICO_SD_SPI1)
     (void)spi;
-    pico_compat::spiSetPins(SPI1, PICO_SD_SCK, PICO_SD_MISO, PICO_SD_MOSI);
+    const pico_compat::SdPins pins = pico_compat::sdPins();
+    pico_compat::spiSetPins(SPI1, pins.sck, pins.miso, pins.mosi);
     HardwareSPI& bus = SPI1;
 #else
     HardwareSPI& bus = spi;

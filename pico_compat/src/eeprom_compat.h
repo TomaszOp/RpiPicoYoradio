@@ -15,7 +15,7 @@
 // pico_compat.h zamienia „EEPROM” na „picoEEPROM” w kodzie projektu (wymuszony nagłówek).
 // Odczyt i zapis kości: biblioteka robtillaart/I2C_EEPROM (decyzja użytkownika 2026-11-30, test 09: własny kod
 // nie działał stabilnie); własna wersja zostaje pod PICO_EEPROM_I2C_LIB=0.
-// Magistrala: I2C0 (obiekt WireCompat, ten sam co „Wire” w kodzie projektu), piny PICO_EEPROM_I2C_SDA/SCL.
+// Magistrala: I2C0 (obiekt WireCompat, ten sam co „Wire” w kodzie projektu), piny z pin_config.h (domyślnie GP4/GP5).
 // Inne urządzenia I2C (dotyk, RTC) muszą używać tych samych pinów I2C0.
 #pragma once
 
@@ -27,12 +27,6 @@
 #endif
 #ifndef PICO_EEPROM_I2C_ADDR
 #define PICO_EEPROM_I2C_ADDR 0x50 // 24LC128 / 24C128: A0..A2 (24C128: A0, A1) do GND
-#endif
-#ifndef PICO_EEPROM_I2C_SDA
-#define PICO_EEPROM_I2C_SDA 4
-#endif
-#ifndef PICO_EEPROM_I2C_SCL
-#define PICO_EEPROM_I2C_SCL 5
 #endif
 #ifndef PICO_EEPROM_I2C_CLOCK
 #define PICO_EEPROM_I2C_CLOCK 400000
@@ -89,7 +83,7 @@ class EEPROMCompat {
     uint32_t lastCommitPages() const { return _lastCommitPages; }
     uint32_t commitErrors() const { return _commitErrors; }
     static bool chipPresent(); // pamięć odpowiada pod PICO_EEPROM_I2C_ADDR (magistrala musi być uruchomiona)
-    static void busBegin();    // I2C0 na pinach PICO_EEPROM_I2C_SDA/SCL
+    static void busBegin();    // I2C0 na pinach z eepromPins() (pin_config.h)
     // Surowy odczyt/zapis pamięci I2C (adres w pamięci, nie w danych EEPROM)
     static bool chipRead(uint32_t addr, uint8_t* buf, size_t len);
     static bool chipWrite(uint32_t addr, const uint8_t* buf, size_t len); // dzieli na strony, czeka na zapis

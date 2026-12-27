@@ -14,7 +14,7 @@
 //     w File arduino-pico) – w sdmanager.cpp wymaga zmiany jednej linii (oznaczonej PICO).
 //   - nagłówki ESP32 sd_diskio.h, vfs_api.h, diskio_impl.h (sdmanager.cpp je dołącza) – tylko dołączają ten plik.
 //
-// Magistrala: z -DPICO_SD_SPI1 begin() używa SPI1 na pinach PICO_SD_SCK/MOSI/MISO (domyślnie GP10/11/12)
+// Magistrala: z -DPICO_SD_SPI1 begin() używa SPI1 na pinach z pin_config.h (domyślnie GP10/11/12)
 // niezależnie od obiektu SPI podanego przez yoRadio (sdmanager podaje SPI = SPI0 ekranu).
 // Wyjęcie karty: end() zamyka SdFat; ponowne begin() inicjuje kartę od nowa (test 13: bez end() pętla
 // „wyjęta/włożona”).
@@ -31,16 +31,6 @@
 // (niżej) byłoby to niejednoznaczne. Dołączamy go więc tutaj, PRZED fs::SDFS – późniejsze #include <SD.h>
 // (np. w sdmanager.h yoRadio) nic już nie robi.
 #include <SD.h>
-
-#ifndef PICO_SD_SCK
-#define PICO_SD_SCK 10
-#endif
-#ifndef PICO_SD_MOSI
-#define PICO_SD_MOSI 11
-#endif
-#ifndef PICO_SD_MISO
-#define PICO_SD_MISO 12
-#endif
 
 // Typy karty jak w arduino-esp32 (sd_defines.h)
 typedef enum { CARD_NONE, CARD_MMC, CARD_SD, CARD_SDHC, CARD_UNKNOWN } sdcard_type_t;

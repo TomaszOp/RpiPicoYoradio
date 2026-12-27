@@ -57,6 +57,10 @@
    Domyślne TS_SDA 8 / TS_SCL 7 z options.h to piny I2S na Pico. -----*/
 #define TS_SDA 4
 #define TS_SCL 5
+/* Pamięć ustawień AT24C128 (2026-12-27): te same piny co TS_SDA/TS_SCL, muszą należeć do I2C0.
+   Do pico_compat przekazuje je src/pico/pico_board.cpp. */
+#define PICO_EEPROM_I2C_SDA 4
+#define PICO_EEPROM_I2C_SCL 5
 
 /*----- Wi-Fi (PICO): limit łączenia 30 x 0,5 s = 15 s (domyślnie 16 = 8 s). CYW43 łączy się wolniej niż ESP32
    (ok. 7 s), po restarcie ze strony 8 s nie wystarczało i yoRadio przechodziło w tryb AP. -----*/
@@ -76,9 +80,13 @@
    rdzenia 1). Zakomentowanie linii (//) przywraca przewijanie. Nazwa stacji i pierwsza linia przewijają się dalej. -----*/
 #define TITLE2_NO_SCROLL 1
 
-/*----- Karta SD (2026-12-05): zwykłe SPI1 – SCK GP10, MOSI GP11, MISO GP12 (platformio.ini, PICO_SD_*), CS GP13.
+/*----- Karta SD (2026-12-05): zwykłe SPI1 – SCK GP10, MOSI GP11, MISO GP12, CS GP13. Piny SCK/MOSI/MISO muszą
+   należeć do SPI1; do pico_compat przekazuje je src/pico/pico_board.cpp (2026-12-27, wcześniej platformio.ini).
    Moduł bez pinu wykrywania karty – obecność jak w wersji ESP32 (odczyt sektora, SDManager::cardPresent()). -----*/
 #define SDC_CS 13
+#define PICO_SD_SCK 10
+#define PICO_SD_MOSI 11
+#define PICO_SD_MISO 12
 
 /*----- Enkoder KY-040 (2026-12-06): CLK GP26 (nóżka 31), DT GP27 (32), SW GP28 (34), zasilanie 3V3 (nie 5 V).
    Na Pico yoEncoder próbkowany timerem co 2 ms, odporny na drgania (src/yoEncoder/yoEncoder_pico.*, test

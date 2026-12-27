@@ -7,6 +7,7 @@
 
 #include "../core/options.h"
 #include <hardware/gpio.h>
+#include <pin_config.h> // pico_compat
 
 #if DSP_MODEL != DSP_DUMMY && defined(TFT_SCK) && defined(TFT_MOSI)
 #ifndef TFT_MISO
@@ -68,3 +69,18 @@ extern "C" void __wrap_analogWrite(pin_size_t pin, int val) {
     __real_analogWrite(pin, val);
 }
 #endif
+
+// PICO (2026-12-27): piny pamięci ustawień i karty SD z myoptions.h dla biblioteki pico_compat, która tego pliku nie widzi.
+// Zastępują wersje „weak” z biblioteki; bez wpisów w myoptions.h zostają piny domyślne.
+namespace pico_compat {
+#if defined(PICO_EEPROM_I2C_SDA) && defined(PICO_EEPROM_I2C_SCL)
+EepromPins eepromPins() {
+    return {PICO_EEPROM_I2C_SDA, PICO_EEPROM_I2C_SCL};
+}
+#endif
+#if defined(PICO_SD_SCK) && defined(PICO_SD_MOSI) && defined(PICO_SD_MISO)
+SdPins sdPins() {
+    return {PICO_SD_SCK, PICO_SD_MOSI, PICO_SD_MISO};
+}
+#endif
+} // namespace pico_compat

@@ -202,13 +202,16 @@ const uint32_t USAGE_EVERY_MS = 5000;
 
 // PICO (2026-12-23): największy blok, jaki da się teraz przydzielić (z dokładnością do 1 KB). Dużo wolnej pamięci w małych
 // kawałkach nie wystarcza np. na bufor TLS 16 KB. Newlib tego nie podaje, więc krótkie próby malloc()/free() (ok. 9).
+// Każda para malloc()+free() w sekcji krytycznej: drugi rdzeń nigdy nie widzi zajętej na próbę pamięci.
 uint32_t largestBlockKB(uint32_t freeKB) {
     uint32_t lo = 0, hi = freeKB;
     while (lo < hi) {
         uint32_t mid = (lo + hi + 1) / 2;
+        noInterrupts();
         void* volatile p = malloc(mid * 1024);
+        if (p) { free(p); }
+        interrupts();
         if (p) {
-            free(p);
             lo = mid;
         } else {
             hi = mid - 1;

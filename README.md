@@ -1,10 +1,8 @@
 # yoRadio for Raspberry Pi Pico 2 W
 
-*Polska wersja poniżej.*
+🇵🇱 [Polska wersja](README.PL.md)
 
-## English
-
-### What this is
+## What this is
 
 A port of **yoRadio** (an internet radio originally written for the ESP32) to the **Raspberry Pi Pico 2 W**
 (RP2350, CYW43439 Wi-Fi, no PSRAM). The starting point is the ESP32 version in `YORADIO_ESP32-S3-Touch-LCD-1.54`
@@ -17,7 +15,7 @@ A port of **yoRadio** (an internet radio originally written for the ESP32) to th
 
 
 
-### Origin
+## Origin
 
 This port continues a chain of forks of yoRadio:
 
@@ -34,7 +32,7 @@ This port continues a chain of forks of yoRadio:
 All credit for yoRadio itself goes to its authors; changes made for the Pico are marked `PICO` in the code and listed
 in `Doc/projekt.md`.
 
-### Design principle
+## Design principle
 
 **The yoRadio core stays unchanged.** Instead of rewriting yoRadio for the Pico, the ESP32 APIs it uses are provided
 on top of arduino-pico by separate wrapper libraries:
@@ -49,7 +47,7 @@ on top of arduino-pico by separate wrapper libraries:
 
 Platform: PlatformIO, arduino-pico 6.4.0 (pinned), FreeRTOS SMP (both cores).
 
-### Directories
+## Directories
 
 | Directory | Contents |
 |---|---|
@@ -64,7 +62,7 @@ Platform: PlatformIO, arduino-pico 6.4.0 (pinned), FreeRTOS SMP (both cores).
 | `Doc/projekt.md` | project log: decisions, test results, workarounds, pin map (Polish) |
 | `Doc/analiza_*.md`, `Doc/cel_projektu.md`, `Doc/zaleznosci_esp32.md` | initial analyses (Polish) |
 
-### pico_audio
+## pico_audio
 
 Replacement for ESP32-audioI2S with the same `Audio` API that yoRadio calls (`connecttohost`, `connecttoFS`,
 `setVolume`, `setTone`, `setBalance`, `pauseResume`, `stopSong`, `audio_info_callback` events …), built on
@@ -79,7 +77,7 @@ Replacement for ESP32-audioI2S with the same `Audio` API that yoRadio calls (`co
 
 FLAC is not supported yet (postponed).
 
-### pico_compat
+## pico_compat
 
 The ESP32 → arduino-pico compatibility layer (force-included header `pico_compat.h`):
 
@@ -95,39 +93,21 @@ The ESP32 → arduino-pico compatibility layer (force-included header `pico_comp
 - **console** (`Serial`) that never blocks the program on USB and keeps the start-up log until a terminal connects,
 - **hang monitor**: watchdog, task report when the main loop stalls, HardFault capture.
 
-### pico_compat_flash
+## pico_compat_flash
 
 A frozen copy of `pico_compat` made on 2026-11-30, before the external I2C EEPROM was added: yoRadio settings are
 kept only in flash. It is used by the older tests (01–08) so they keep working exactly as when they were passed.
 It does not receive later fixes; new work goes into `pico_compat`.
 
-### Tests (`pico_tests/`)
+## Tests (`pico_tests/`)
 
-| Test | What it checks |
-|---|---|
-| `01_freertos_compat` | FreeRTOS calls in ESP-IDF style, tasks, queues, interrupts |
-| `02_esp_compat` | `ESP` object, chip/heap info, stubs |
-| `03_preferences` | Preferences on LittleFS |
-| `04_fs` | SPIFFS/LittleFS layer, file lock |
-| `05_spi_wire_display` | SPI/Wire/ADC, ILI9341 display, XPT2046 touch |
-| `05b_spi_wire_display_pwm` | copy of 05 + backlight PWM dimming with an image on screen |
-| `06_wifi_time` | Wi-Fi, events, NTP time |
-| `07a_audio_file` | `pico_audio`: playback from LittleFS, equaliser, flash-write test |
-| `07a2_audio_file_eeprom_i2c` | copy of 07a with settings in the I2C EEPROM (no crackle on save) |
-| `07b_stream` | internet radio: HTTP/HTTPS, playlists, ICY |
-| `07c_audiotools_czysty` | plain arduino-audio-tools example (comparison) |
-| `08_webserver` | web server + WebSocket while the radio plays |
-| `09_eeprom_i2c` | external I2C EEPROM for settings |
-| `13_sd` | SD card over SPI1: mount, list, read speed, MP3 playback, card presence |
-| `13b_sd_compat` | SD wrapper in `pico_compat` with the yoRadio `sdmanager` logic |
-| `14_encoder` | KY-040 encoder with the original yoRadio code (yoEncoder, interrupts) – showed heavy contact bounce |
-| `14b_encoder_filtr` | KY-040 encoder sampled by a timer every 2 ms, bounce-proof decoder (used in yoRadio) |
-| `15_ir` | IR receiver (VS1838) with `pico_irremote` – protocol, code, repeats |
-| `tools` | helper scripts (build time stamp) |
+`pico_tests/` holds small separate PlatformIO projects, each checking one part of the port (Wi-Fi, display, audio, SD card,
+encoder, IR and others). They are useful for checking the wiring of a single module. Each has its own `README.md` with wiring
+and commands. The full list with the purpose of each test is in [SOURCE.md](SOURCE.md#7-test-programs-pico_tests).
 
-Each test has its own `README.md` with wiring and commands.
+## Hardware and wiring
 
-### Hardware and wiring
+All pins and connections are defined in [`myoptions.h`](YORADIO_PICO2W/myoptions.h).
 
 Raspberry Pi Pico 2 W. “Pin” = physical position on the header (pin 1 = top-left corner next to USB).
 All modules share GND with the Pico (GND pins: 3, 8, 13, 18, 23, 28, 33, 38). Full pin notes: `Doc/projekt.md`.
@@ -169,6 +149,15 @@ All modules share GND with the Pico (GND pins: 3, 8, 13, 18, 23, 28, 33, 38). Fu
 | CS | GP13 | 17 |
 
 No card-detect pin is needed (card presence is checked by reading a sector, as in the ESP32 version).
+
+> **Note: some old SD cards (up to 2 GB) do not work.** The SD icon is shown on the web page, but the radio cannot switch to
+> the card, even though the same card works e.g. on an ESP32. The SdFat library stops reading with `SD_CARD_ERROR_CMD12`.
+>
+> **What to do:** use a newer SDHC/SDXC card (4 GB or larger) formatted as FAT32.
+>
+> You can check a card with the `pico_tests/13c_sd_diag` test (read-only). A possible workaround for an old card is the
+> `-DENABLE_DEDICATED_SPI=0` flag plus reading files in 512-byte chunks. It was tried only in that test, with one card, and
+> is not enabled in the radio.
 
 **AT24C128 settings EEPROM (I2C0, address 0x50)**
 
@@ -223,9 +212,9 @@ The pin order differs between modules – connect by the labels on the board. At
 `s` shows 1). Library: `pico_irremote` (IRremoteESP8266 with a Pico hardware alarm). Remote codes are learned on the
 yoRadio web page (IR settings); the code values are the same as on the ESP32.
 
-**Free pins** (for buttons): GP1, GP2, GP3, GP22 (+ GP14, GP15, GP16 without XPT2046 touch). Do not use GP22 for PWM (it disturbs the Wi-Fi chip). GP23, 24, 25, 29 are used by Wi-Fi.
+**Free pins** (for buttons): GP1, GP2, GP3, GP22 (+ GP14, GP15, GP16 without XPT2046 touch). Do not use GP22 for PWM (it made the radio hang, the cause is not known). GP23, 24, 25, 29 are used by Wi-Fi.
 
-### Building yoRadio
+## Building yoRadio
 
 ```bash
 cd YORADIO_PICO2W
@@ -245,7 +234,33 @@ voltage is not raised. If the board does not start, hold BOOTSEL while connectin
 
 Wi-Fi credentials are entered in the yoRadio access-point mode (they are not stored in the repository).
 
-### Libraries used by the Pico version
+## Troubleshooting
+
+Start with the console: `pio device monitor -f time` in `YORADIO_PICO2W`. The start log shows most wiring and Wi-Fi problems.
+Compare the wiring with the tables in [Hardware and wiring](#hardware-and-wiring); a missing ground wire is easy to overlook.
+
+| Symptom | What to check or do |
+|---|---|
+| The board does not start, or restarts by itself | Hold BOOTSEL while connecting USB and upload `pico2w_200mhz`. If that helps, the board is not stable at 250 MHz. |
+| The radio does not join the Wi-Fi network | After failed attempts it starts its own access point `yoRadioAP` (password `12345987`). Connect to it, open `http://192.168.4.1/` and enter the network name and password again. |
+| The web page does not open | Use the IP address of the radio; `.local` names do not work in this version. |
+| The web page is empty or incomplete | Upload the files with `pio run -e pico2w_250mhz -t uploadfs`. This overwrites the saved Wi-Fi networks and station list. |
+| The display is dark, white or shows rubbish | Check its power, LED (GP0), CS, DC and RESET wires, then run `pico_tests/05_spi_wire_display` with `-e pico2w`. |
+| No sound | Check the volume, 5 V power and the BCLK, LRC and DIN wires (GP6, GP7, GP8). Leave SD and GAIN of the MAX98357A unconnected. |
+| One station breaks up, others play well | If its address starts with `https://`, try `http://` (this helps with SomaFM). |
+| AAC stations break up | Use `pico2w_250mhz`; slower clocks may not be enough for AAC at 48 kHz. |
+| A station does not play at all | FLAC and HLS (`.m3u8`) are not supported. Use an MP3 or AAC address of the station. |
+| Sound breaks up while a file is uploaded through the web page | This is normal and stops when the upload ends. |
+| The SD card does not work | Use a FAT32 card with MP3 or AAC files. If there is a `music` folder on the card, only that folder is used. The SD icon on the web page does not mean that the card was found; look for `SD Not Found` in the console. Old cards up to 2 GB: see the note under the SD wiring table. Test: `pico_tests/13_sd`. |
+| Settings are lost, or the sound crackles when they are saved | Look for the `EEPROM` line in the start log. If it says `brak pamięci I2C` (no I2C memory), check the power, ground, SDA and SCL wires of the AT24C128 module. |
+| The encoder turns the wrong way | Swap the CLK and DT wires. |
+| The encoder or the IR remote does not react | Both modules must be powered from 3.3 V. Tests: `pico_tests/14b_encoder_filtr`, `pico_tests/15_ir`. IR codes are assigned on the web page of the radio. |
+| The radio hangs | Save the console log, especially the lines with `[hangmon]`; they show which task stopped. |
+
+Limitations that cannot be fixed with settings or wiring are listed in
+[Known problems and further work](SOURCE.md#12-known-problems-and-further-work) in SOURCE.md.
+
+## Libraries used by the Pico version
 
 | Library | Author | Licence | Used for |
 |---|---|---|---|
@@ -262,7 +277,7 @@ Wi-Fi credentials are entered in the yoRadio access-point mode (they are not sto
 Libraries bundled in the yoRadio source tree (e.g. OneButton, yoEncoder based on ai-esp32-rotary-encoder) keep their
 original authors and licences, as in the ESP32 version.
 
-### Licence
+## Licence
 
 yoRadio ([e2002/yoradio](https://github.com/e2002/yoradio), [VaraiTamas/yoRadio](https://github.com/VaraiTamas/yoRadio))
 is licensed under the **GNU General Public License v3.0**, so this port (`YORADIO_PICO2W`) is distributed under the same
@@ -270,274 +285,3 @@ licence. The wrapper libraries `pico_compat` and `pico_audio` are **GPL-3.0-or-l
 LGPL-2.1 of IRremoteESP8266 (`pico_irremote/LICENSE`) and `pico_wifi` the LGPL-2.1 of arduino-pico
 (`pico_wifi/LICENSE`). Full text: [`LICENSE`](LICENSE).
 The libraries listed above keep their own licences.
-
----
-
-## Polski
-
-### Co to jest
-
-Przeniesienie **yoRadio** (radia internetowego napisanego dla ESP32) na **Raspberry Pi Pico 2 W**
-(RP2350, Wi-Fi CYW43439, bez PSRAM). Punktem wyjścia jest wersja ESP32 w `YORADIO_ESP32-S3-Touch-LCD-1.54`
-(<https://github.com/TomaszOp/YORADIO_ESP32-S3-Touch-LCD-1.54>; wzorzec – nigdy nie jest zmieniana).
-
-[![YoRadio na Raspberry Pi Pico 2W](https://img.youtube.com/vi/U5Oj2onnHCs/hqdefault.jpg)](https://www.youtube.com/watch?v=U5Oj2onnHCs)
-
-[Obejrzyj film na YouTube](https://www.youtube.com/watch?v=U5Oj2onnHCs)
-
-### Pochodzenie
-
-Ten port jest kolejnym ogniwem łańcucha forków yoRadio:
-
-1. [e2002/yoradio](https://github.com/e2002/yoradio) – oryginalne yoRadio (ёRadio) dla ESP32, autor: e2002,
-2. [VaraiTamas/yoRadio](https://github.com/VaraiTamas/yoRadio) – fork autorstwa VaraiTamas (wersja 0.8.8 była
-   podstawą następnego kroku),
-3. [TomaszOp/YORADIO_ESP32-S3-Touch-LCD-1.54](https://github.com/TomaszOp/YORADIO_ESP32-S3-Touch-LCD-1.54) – fork
-   VaraiTamas/yoRadio 0.8.8 dla płytki Waveshare ESP32-S3-Touch-LCD-1.54 (część kodu ekranu z e2002/yoradio; piny
-   i sterowniki płytki z [waveshareteam/ESP32-S3-Touch-LCD-1.54](https://github.com/waveshareteam/ESP32-S3-Touch-LCD-1.54)),
-4. ten projekt – kod z kroku 3 przeniesiony na Raspberry Pi Pico 2 W (`YORADIO_PICO2W`) oraz biblioteki-nakładki
-   `pico_compat`, `pico_audio`, `pico_compat_flash`, `pico_irremote` i `pico_wifi`.
-
-Zasługi za samo yoRadio należą do jego autorów; zmiany zrobione dla Pico są oznaczone w kodzie `PICO` i opisane
-w `Doc/projekt.md`.
-
-### Zasada budowy
-
-**Rdzeń yoRadio zostaje bez zmian.** Zamiast przepisywać yoRadio pod Pico, funkcje ESP32, z których korzysta,
-dostarczają osobne biblioteki-nakładki na arduino-pico:
-
-- kod yoRadio jest skopiowany bez zmian do `YORADIO_PICO2W`,
-- nagłówek zgodności (`pico_compat.h`) jest wymuszony w każdym pliku yoRadio
-  (`build_src_flags = -include pico_compat.h`), więc kod pisany pod ESP32 kompiluje się na Pico bez edycji,
-- biblioteka audio ESP32 (ESP32-audioI2S) jest zastąpiona przez `pico_audio` z tym samym interfejsem klasy `Audio`,
-- nieliczne konieczne zmiany w rdzeniu są małe, oznaczone w kodzie komentarzem `PICO:` i wypisane w `Doc/projekt.md`
-  („Zmiany w rdzeniu yoRadio”),
-- każdy nowy element jest najpierw sprawdzany w osobnym programie testowym (`pico_tests/`), dopiero potem trafia do yoRadio.
-
-Platforma: PlatformIO, arduino-pico 6.4.0 (przypięte), FreeRTOS SMP (oba rdzenie).
-
-### Katalogi
-
-| Katalog | Zawartość |
-|---|---|
-| `YORADIO_ESP32-S3-Touch-LCD-1.54` | wzorcowa wersja ESP32 (bez zmian) |
-| `YORADIO_PICO2W` | yoRadio dla Pico 2 W: kopia kodu ESP32 + `myoptions.h`, `platformio.ini`, małe zmiany `PICO:`, `src/pico/` (hak płytki, blokada ekranu) |
-| `pico_compat` | warstwa zgodności ESP32 → RP2350 (wersja bieżąca) |
-| `pico_compat_flash` | zamrożona kopia `pico_compat` z 2026-11-30 (ustawienia tylko we flash), dla starszych testów |
-| `pico_audio` | klasa `Audio` (interfejs ESP32-audioI2S) na arduino-audio-tools |
-| `pico_irremote` | IRremoteESP8266 2.9.0 (kopia z yoRadio) z odbiorem IR na Pico (alarm sprzętowy zamiast timera ESP32) |
-| `pico_wifi` | biblioteka `WiFi` z arduino-pico 6.4.0 z poprawką zawieszeń przy zmianie stacji (`ClientContext.h`, opis w `pico_wifi/README.md`) |
-| `pico_tests` | programy testowe, po jednym na etap |
-| `Doc/projekt.md` | dziennik projektu: decyzje, wyniki testów, obejścia, mapa pinów |
-| `Doc/analiza_*.md`, `Doc/cel_projektu.md`, `Doc/zaleznosci_esp32.md` | analizy początkowe |
-
-### pico_audio
-
-Zamiennik ESP32-audioI2S z tym samym API klasy `Audio`, które woła yoRadio (`connecttohost`, `connecttoFS`,
-`setVolume`, `setTone`, `setBalance`, `pauseResume`, `stopSong`, zdarzenia `audio_info_callback` …), zbudowany na
-**arduino-audio-tools** + **libhelix**:
-
-- dekodowanie MP3 i AAC (HE-AAC v1) do I2S (MAX98357A), głośność, 3-pasmowy korektor, balans, mono,
-- strumienie internetowe HTTP/HTTPS (przekierowania, playlisty .m3u/.pls/.asx, metadane ICY – tytuły, nazwa stacji),
-- bufor pierścieniowy 64 KB w SRAM, zadanie sieci i zadanie dekodowania na osobnych rdzeniach, automatyczne
-  ponowne łączenie,
-- pliki z LittleFS albo z karty SD (`connecttoFS`),
-- zdarzenia audio przez kolejkę, wywoływane w `Audio::loop()` (w pętli yoRadio), tak jak na ESP32,
-- diagnostyka (statystyki strumienia, niedopełnienia I2S, fazy zadań).
-
-FLAC na razie nieobsługiwany (odłożony).
-
-### pico_compat
-
-Warstwa zgodności ESP32 → arduino-pico (wymuszony nagłówek `pico_compat.h`):
-
-- **FreeRTOS**: `xTaskCreatePinnedToCore` i inne wywołania ESP-IDF, mapowanie rdzeni, priorytety,
-- **ESP**: `ESP.restart()`, informacje o pamięci i układzie, zaślepki `esp_*` (uśpienie, OTA `Update`, mDNS), logi `log_x`,
-- **Wi-Fi**: obiekt `WiFi` ze zdarzeniami jak w ESP32, `configTime`/`getLocalTime` (NTP), ponowne łączenie,
-- **Preferences / SPIFFS** na LittleFS, z blokadą systemu plików,
-- **SPI / Wire / ADC** w stylu ESP32 (`Wire.begin(sda, scl)`, piny SPI ustawiane przed `begin()`),
-- **EEPROM** (ustawienia yoRadio) w zewnętrznej pamięci I2C (AT24C128), jeśli jest, inaczej we flash – zapis do flash
-  zatrzymuje oba rdzenie na ok. 40–60 ms, zapis do pamięci I2C nie,
-- **karta SD** w stylu ESP32 (`fs::SDFS`, `VFSImpl`) na SdFat przez SPI1, z blokadą między zadaniami
-  (włączana flagą `-DPICO_COMPAT_SD=1`),
-- **konsola** (`Serial`), która nigdy nie blokuje programu na USB i zachowuje log startowy do podłączenia terminala,
-- **strażnik zawieszeń**: watchdog, raport zadań, gdy pętla główna stoi, zapis błędu procesora (HardFault).
-
-### pico_compat_flash
-
-Zamrożona kopia `pico_compat` z 2026-11-30, sprzed dodania zewnętrznej pamięci EEPROM I2C: ustawienia yoRadio tylko
-we flash. Używają jej starsze testy (01–08), żeby działały dokładnie tak, jak w chwili zaliczenia.
-Nie dostaje późniejszych poprawek; nowe prace idą do `pico_compat`.
-
-### Testy (`pico_tests/`)
-
-| Test | Co sprawdza |
-|---|---|
-| `01_freertos_compat` | wywołania FreeRTOS w stylu ESP-IDF, zadania, kolejki, przerwania |
-| `02_esp_compat` | obiekt `ESP`, informacje o układzie i pamięci, zaślepki |
-| `03_preferences` | Preferences na LittleFS |
-| `04_fs` | warstwa SPIFFS/LittleFS, blokada plików |
-| `05_spi_wire_display` | SPI/Wire/ADC, ekran ILI9341, dotyk XPT2046 |
-| `05b_spi_wire_display_pwm` | kopia 05 + ściemnianie podświetlenia PWM z obrazem na ekranie |
-| `06_wifi_time` | Wi-Fi, zdarzenia, czas NTP |
-| `07a_audio_file` | `pico_audio`: odtwarzanie z LittleFS, korektor, test zapisu do flash |
-| `07a2_audio_file_eeprom_i2c` | kopia 07a z ustawieniami w EEPROM I2C (zapis bez trzasków) |
-| `07b_stream` | radio internetowe: HTTP/HTTPS, playlisty, ICY |
-| `07c_audiotools_czysty` | czysty przykład arduino-audio-tools (porównanie) |
-| `08_webserver` | serwer WWW + WebSocket przy grającym radiu |
-| `09_eeprom_i2c` | zewnętrzna pamięć EEPROM I2C na ustawienia |
-| `13_sd` | karta SD przez SPI1: montowanie, lista, szybkość odczytu, odtwarzanie MP3, obecność karty |
-| `13b_sd_compat` | nakładka SD w `pico_compat` z logiką `sdmanager` yoRadio |
-| `14_encoder` | enkoder KY-040 z oryginalnym kodem yoRadio (yoEncoder, przerwania) – pokazał silne drgania styków |
-| `14b_encoder_filtr` | enkoder KY-040 odczytywany z timera co 2 ms, dekoder odporny na drgania (użyty w yoRadio) |
-| `15_ir` | odbiornik IR (VS1838) z `pico_irremote` – protokół, kod, powtórzenia |
-| `tools` | skrypty pomocnicze (znacznik czasu kompilacji) |
-
-Każdy test ma własny `README.md` z podłączeniem i poleceniami.
-
-### Sprzęt i podłączenie
-
-Raspberry Pi Pico 2 W. „Nóżka” = fizyczna pozycja na złączu (nóżka 1 = lewy górny róg przy USB).
-Wszystkie moduły mają wspólną masę z Pico (nóżki GND: 3, 8, 13, 18, 23, 28, 33, 38). Pełne notatki o pinach:
-`Doc/projekt.md`.
-
-**Ekran ILI9341 (SPI0)**
-
-| ILI9341 | Pico 2 W | Nóżka |
-|---|---|---|
-| VCC | 3V3 OUT | 36 |
-| GND | GND | 23 |
-| CS | GP17 | 22 |
-| RESET | GP21 | 27 |
-| DC (D/C, RS) | GP20 | 26 |
-| SDI (MOSI) | GP19 | 25 |
-| SCK | GP18 | 24 |
-| LED (podświetlenie, ściemnianie PWM) | GP0 | 1 |
-| SDO (MISO), opcjonalnie | GP16 | 21 |
-
-**Przetwornik/wzmacniacz I2S MAX98357A**
-
-| MAX98357A | Pico 2 W | Nóżka |
-|---|---|---|
-| VIN | VBUS 5 V | 40 |
-| GND | GND | 8 |
-| BCLK | GP6 | 9 |
-| LRC (WS) | GP7 | 10 |
-| DIN | GP8 | 11 |
-| SD, GAIN | niepodłączone (mono L+P, 9 dB) | – |
-
-**Moduł karty microSD (SPI1, moduł 3,3 V)**
-
-| microSD | Pico 2 W | Nóżka |
-|---|---|---|
-| VCC | 3V3 OUT | 36 |
-| GND | GND | 18 |
-| SCK (CLK) | GP10 | 14 |
-| MOSI (DI) | GP11 | 15 |
-| MISO (DO) | GP12 | 16 |
-| CS | GP13 | 17 |
-
-Pin wykrywania karty nie jest potrzebny (obecność karty sprawdzana odczytem sektora, jak w wersji ESP32).
-
-**Pamięć ustawień EEPROM AT24C128 (I2C0, adres 0x50)**
-
-| AT24C128 (SOIC-8) | Pico 2 W | Nóżka |
-|---|---|---|
-| 1 A0, 2 A1, 3 (NC) | GND | 3 |
-| 4 GND | GND | 3 |
-| 5 SDA | GP4 | 6 |
-| 6 SCL | GP5 | 7 |
-| 7 WP | GND | 3 |
-| 8 VCC | 3V3 OUT | 36 |
-
-Do tego rezystory podciągające 4,7 kΩ: SDA → 3V3 i SCL → 3V3.
-
-**Dotyk (planowany – jeszcze nie włączony w yoRadio)**
-
-Dotyk rezystancyjny XPT2046 modułu ILI9341 na wspólnej magistrali SPI0 z ekranem (sprawdzony w
-`pico_tests/05_spi_wire_display`):
-
-| XPT2046 | Pico 2 W | Nóżka |
-|---|---|---|
-| T_CLK | GP18 (wspólny z SCK ekranu) | 24 |
-| T_DIN | GP19 (wspólny z MOSI ekranu) | 25 |
-| T_DO | GP16 (MISO) | 21 |
-| T_CS | GP15 | 20 |
-| T_IRQ | GP14 | 19 |
-
-Dotyk pojemnościowy I2C (FT6X36 / GT911 / CST816) korzystałby z magistrali I2C0 pamięci EEPROM: SDA GP4, SCL GP5.
-
-**Enkoder KY-040**
-
-| KY-040 | Pico 2 W | Nóżka |
-|---|---|---|
-| CLK | GP26 | 31 |
-| DT | GP27 | 32 |
-| SW | GP28 | 34 |
-| + | 3V3 OUT (nie 5 V) | 36 |
-| GND | GND | 33 |
-
-Kondensatory niepotrzebne: na Pico piny enkodera są odczytywane co 2 ms z timera sprzętowego z dekoderem odpornym na
-drgania (`src/yoEncoder/yoEncoder_pico.*`, test `pico_tests/14b_encoder_filtr`). Obrót = głośność (na liście stacji
-kursor), klik = start/stop (na liście wybór stacji), długie przytrzymanie = lista stacji ↔ odtwarzacz, podwójny klik =
-radio ↔ karta SD.
-
-**Odbiornik podczerwieni (moduł VS1838)**
-
-| VS1838 | Pico 2 W | Nóżka |
-|---|---|---|
-| OUT (S) | GP9 | 12 |
-| GND (−) | GND | 13 |
-| VCC (+) | 3V3 OUT (nie 5 V) | 36 |
-
-Kolejność pinów różni się między modułami – łączyć według napisów na płytce. W spoczynku OUT ma stan wysoki (test
-`15_ir`: `s` pokazuje 1). Biblioteka: `pico_irremote` (IRremoteESP8266 z alarmem sprzętowym Pico). Kody pilota uczy się
-na stronie www yoRadio (ustawienia IR); wartości kodów są takie same jak na ESP32.
-
-**Wolne piny** (przyciski): GP1, GP2, GP3, GP22 (+ GP14, GP15, GP16 bez dotyku XPT2046). GP22 nie używać do PWM (zakłóca układ Wi-Fi). GP23, 24, 25, 29 zajmuje Wi-Fi.
-
-### Kompilacja yoRadio
-
-```bash
-cd YORADIO_PICO2W
-pio run -e pico2w_250mhz -t uploadfs   # strona WWW i lista stacji (raz; nadpisuje zapisane sieci Wi-Fi)
-pio run -e pico2w_250mhz -t upload     # program
-pio device monitor -f time
-```
-
-| Środowisko | Zegar | Uwagi |
-|---|---|---|
-| **`pico2w_250mhz`** | 250 MHz (przetaktowanie) | **zalecane**, domyślne w `platformio.ini`; największy zapas mocy, potrzebny do płynnego grania stacji AAC 48 kHz (pomiar na stacji 96 kbit/s: audio 74–78 % rdzenia 1, bez przerw I2S; przy 200 MHz do 98 % i przerwy) |
-| `pico2w_200mhz` | 200 MHz | gdy płytka działa niestabilnie przy 250 MHz (restarty, trzaski, problemy z Wi-Fi) |
-| `pico2w` | 150 MHz | standardowy zegar Pico 2 W, najmniejszy zapas mocy |
-
-250 MHz to więcej niż standardowy zegar Pico 2 W, więc nie każda płytka musi działać z nim stabilnie; napięcie
-rdzenia nie jest podnoszone. Jeśli płytka nie startuje, przytrzymaj BOOTSEL przy podłączaniu USB i wgraj `pico2w_200mhz`.
-
-Dane sieci Wi-Fi podaje się w trybie punktu dostępowego yoRadio (nie są przechowywane w repozytorium).
-
-### Biblioteki używane przez wersję Pico
-
-| Biblioteka | Autor | Licencja | Do czego |
-|---|---|---|---|
-| [arduino-pico](https://github.com/earlephilhower/arduino-pico) 6.4.0 | Earle F. Philhower III | LGPL-2.1 | rdzeń Arduino dla RP2040/RP2350 (z FreeRTOS SMP); zmieniona kopia jego biblioteki `WiFi` w `pico_wifi` |
-| [arduino-audio-tools](https://github.com/pschatzmann/arduino-audio-tools) 1.2.6 | Phil Schatzmann | GPL-3.0 | strumienie, wyjście I2S (wewnątrz `pico_audio`) |
-| [arduino-libhelix](https://github.com/pschatzmann/arduino-libhelix) 0.9.4 | Phil Schatzmann | GPL-3.0; dekoder Helix: RealNetworks RPSL | dekodowanie MP3/AAC |
-| [ESPAsyncWebServer](https://github.com/ESP32Async/ESPAsyncWebServer) 3.12.1 | ESP32Async (pierwotnie me-no-dev) | LGPL-3.0 | serwer WWW i WebSocket |
-| [RPAsyncTCP](https://github.com/ayushsharma82/RPAsyncTCP) 1.3.2 | Ayush Sharma | LGPL-3.0 | asynchroniczne TCP dla ESPAsyncWebServer na RP2040/RP2350 |
-| [Adafruit GFX Library](https://github.com/adafruit/Adafruit-GFX-Library) | Adafruit | BSD | grafika |
-| [Adafruit ILI9341](https://github.com/adafruit/Adafruit_ILI9341) | Adafruit | BSD | sterownik ekranu |
-| [I2C_EEPROM](https://github.com/RobTillaart/I2C_EEPROM) 1.9.4 | Rob Tillaart | MIT | ustawienia w AT24C128 (wewnątrz `pico_compat`) |
-| [IRremoteESP8266](https://github.com/crankyoldgit/IRremoteESP8266) 2.9.0 | David Conran (crankyoldgit) i współautorzy | LGPL-2.1 | pilot IR; zmieniona kopia w `pico_irremote` |
-
-Biblioteki dołączone do źródeł yoRadio (np. OneButton, yoEncoder oparty na ai-esp32-rotary-encoder) zachowują swoich
-autorów i licencje, jak w wersji ESP32.
-
-### Licencja
-
-yoRadio ([e2002/yoradio](https://github.com/e2002/yoradio), [VaraiTamas/yoRadio](https://github.com/VaraiTamas/yoRadio))
-jest na licencji **GNU General Public License v3.0**, więc ten port (`YORADIO_PICO2W`) jest udostępniany na tej samej
-licencji. Biblioteki-nakładki `pico_compat` i `pico_audio`: **GPL-3.0-or-later**; `pico_irremote` zachowuje
-LGPL-2.1 biblioteki IRremoteESP8266 (`pico_irremote/LICENSE`), a `pico_wifi` LGPL-2.1 z arduino-pico
-(`pico_wifi/LICENSE`). Pełny tekst: [`LICENSE`](LICENSE).
-Wymienione wyżej biblioteki zachowują własne licencje.

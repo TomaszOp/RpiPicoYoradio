@@ -1,5 +1,6 @@
 // eeprom_compat.cpp – EEPROM w pamięci I2C (opis w eeprom_compat.h)
 #include "eeprom_compat.h"
+#include "pin_config.h"
 
 #include <FreeRTOS.h>
 #include <semphr.h>
@@ -61,10 +62,24 @@ bool waitReady(uint32_t timeoutMs = 20) {
 
 } // namespace
 
+// PICO (2026-12-27): piny domyślne; program może podać własną wersję eepromPins() (pin_config.h)
+#ifndef PICO_EEPROM_I2C_SDA
+#define PICO_EEPROM_I2C_SDA 4
+#endif
+#ifndef PICO_EEPROM_I2C_SCL
+#define PICO_EEPROM_I2C_SCL 5
+#endif
+namespace pico_compat {
+__attribute__((weak)) EepromPins eepromPins() {
+    return {PICO_EEPROM_I2C_SDA, PICO_EEPROM_I2C_SCL};
+}
+} // namespace pico_compat
+
 // Odblokowanie magistrali: kość przerwana w połowie odczytu trzyma SDA w stanie niskim, dopóki nie dostanie
 // impulsów zegara. 9 impulsów SCL + STOP (jak w nocie 24LC128 / I2C „bus clear”), przed uruchomieniem I2C.
 static void busClear() {
-    const int sda = PICO_EEPROM_I2C_SDA, scl = PICO_EEPROM_I2C_SCL;
+    const pico_compat::EepromPins pins = pico_compat::eepromPins();
+    const int sda = pins.sda, scl = pins.scl;
     pinMode(sda, INPUT_PULLUP);
     pinMode(scl, INPUT_PULLUP);
     delayMicroseconds(10);
@@ -97,7 +112,8 @@ static void busClear() {
 void EEPROMCompat::busBegin() {
     if (g_busStarted) { return; }
     busClear();
-    WireCompat.begin(PICO_EEPROM_I2C_SDA, PICO_EEPROM_I2C_SCL, PICO_EEPROM_I2C_CLOCK);
+    const pico_compat::EepromPins pins = pico_compat::eepromPins();
+    WireCompat.begin(pins.sda, pins.scl, PICO_EEPROM_I2C_CLOCK);
     g_busStarted = true;
 }
 
@@ -249,7 +265,7 @@ void EEPROMCompat::begin(size_t size) {
                 memcpy(_shadow, _data, size);
                 _backend = I2C;
                 picoSerial.printf("[pico_compat] EEPROM: ustawienia w pamięci I2C 0x%02X (%u B z %u B, SDA %d, SCL %d)\n", PICO_EEPROM_I2C_ADDR,
-                                  (unsigned)size, (unsigned)PICO_EEPROM_I2C_SIZE, PICO_EEPROM_I2C_SDA, PICO_EEPROM_I2C_SCL);
+                                  (unsigned)size, (unsigned)PICO_EEPROM_I2C_SIZE, pico_compat::eepromPins().sda, pico_compat::eepromPins().scl);
                 return;
             }
         }

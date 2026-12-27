@@ -31,6 +31,7 @@
 #include <LwipEthernet.h>
 #if defined(PICO_CYW43_SUPPORTED)
 #include <pico/cyw43_arch.h>
+#include <lwip_wrap.h> // PICO: lwip_callback() (W14)
 static CYW43lwIP _wifi(1);
 static CYW43lwIP _wifiAP(2);  // Second instance for AP in AP_STA mode
 #elif defined(ESPHOSTSPI)
@@ -705,18 +706,21 @@ unsigned long WiFiClass::getTime() {
 }
 
 #if defined(PICO_CYW43_SUPPORTED)
+// PICO (2026-12-23, W14 w Doc/projekt.md): polecenia oszczędzania energii wykonuje zadanie LWIP. Wołane z innego zadania
+// cyw43_wifi_pm() trzyma muteks sterownika CYW43 i czeka na odpowiedź układu; pakiet odebrany w tym czasie musi obsłużyć
+// zadanie LWIP, a ono czeka na ten sam muteks – oba stały bez końca (zawieszenie przy starcie, tuż po połączeniu z Wi-Fi).
 void WiFiClass::aggressiveLowPowerMode() {
-    cyw43_wifi_pm(&cyw43_state, CYW43_AGGRESSIVE_PM);
+    lwip_callback([]() { cyw43_wifi_pm(&cyw43_state, CYW43_AGGRESSIVE_PM); });
 }
 
 void WiFiClass::defaultLowPowerMode() {
-    cyw43_wifi_pm(&cyw43_state, CYW43_DEFAULT_PM);
+    lwip_callback([]() { cyw43_wifi_pm(&cyw43_state, CYW43_DEFAULT_PM); });
 }
 #endif
 
 // The difference between the default CYW43_DEFAULT_PM (0xA11142) and not low power (0xA11140) is that it changed from "Powersave mode on specified interface with High throughput" to "No Powersave mode". All other parameters stayed the same.
 void WiFiClass::noLowPowerMode() {
-    _wifi.noLowPowerMode();
+    lwip_callback([this]() { _wifi.noLowPowerMode(); }); // PICO: W14, jak wyżej
 }
 
 int WiFiClass::ping(const char* hostname, uint8_t ttl) {
