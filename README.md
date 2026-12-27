@@ -172,9 +172,9 @@ No card-detect pin is needed (card presence is checked by reading a sector, as i
 
 Plus 4.7 kΩ pull-up resistors: SDA → 3V3 and SCL → 3V3.
 
-**Touch (planned – not enabled in yoRadio yet)**
+**XPT2046 touch (optional)**
 
-XPT2046 resistive touch of the ILI9341 module, sharing SPI0 with the display (tested in `pico_tests/05_spi_wire_display`):
+Resistive touch of the ILI9341 module, sharing SPI0 with the display:
 
 | XPT2046 | Pico 2 W | Pin |
 |---|---|---|
@@ -183,6 +183,14 @@ XPT2046 resistive touch of the ILI9341 module, sharing SPI0 with the display (te
 | T_DO | GP16 (MISO) | 21 |
 | T_CS | GP15 | 20 |
 | T_IRQ | GP14 | 19 |
+
+Touch is enabled as in the original yoRadio, by the line `#define TS_MODEL TS_MODEL_XPT2046` in
+[`myoptions.h`](YORADIO_PICO2W/myoptions.h) (enabled by default). To turn it off, put `//` in front of that line and compile
+again. The radio works normally with no touch panel connected.
+
+Tap = start/stop (selects a station in the list), horizontal swipe = volume, vertical swipe = station list, hold for more than
+1 s = station list ↔ player. If touches land diagonally opposite, change "Flip touch" on the web page: it should have the same
+setting as "Flip screen".
 
 An I2C capacitive touch (FT6X36 / GT911 / CST816) would use the I2C0 bus of the EEPROM: SDA GP4, SCL GP5.
 

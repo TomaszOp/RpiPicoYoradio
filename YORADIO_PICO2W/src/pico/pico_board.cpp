@@ -34,6 +34,11 @@ void yoradio_on_setup() {
     // to podświetlenie.
     analogWriteRange(255 * 100 / BRIGHTNESS_MAX_PERCENT);
 #endif
+#if TS_MODEL == TS_MODEL_XPT2046
+    // Dotyk jest na tym samym SPI: jego CS musi być wysoki, zanim ruszy ekran
+    pinMode(TS_CS, OUTPUT);
+    digitalWrite(TS_CS, HIGH);
+#endif
     bool ok = pico_compat::spiSetPins(SPI, TFT_SCK, TFT_MISO, TFT_MOSI);
 #ifndef TFT_SPI_FREQ
 #define TFT_SPI_FREQ 24000000

@@ -170,10 +170,9 @@ Pin wykrywania karty nie jest potrzebny (obecność karty sprawdzana odczytem se
 
 Do tego rezystory podciągające 4,7 kΩ: SDA → 3V3 i SCL → 3V3.
 
-**Dotyk (planowany – jeszcze nie włączony w yoRadio)**
+**Dotyk XPT2046 (opcjonalny)**
 
-Dotyk rezystancyjny XPT2046 modułu ILI9341 na wspólnej magistrali SPI0 z ekranem (sprawdzony w
-`pico_tests/05_spi_wire_display`):
+Dotyk rezystancyjny modułu ILI9341, na wspólnej magistrali SPI0 z ekranem:
 
 | XPT2046 | Pico 2 W | Nóżka |
 |---|---|---|
@@ -182,6 +181,14 @@ Dotyk rezystancyjny XPT2046 modułu ILI9341 na wspólnej magistrali SPI0 z ekran
 | T_DO | GP16 (MISO) | 21 |
 | T_CS | GP15 | 20 |
 | T_IRQ | GP14 | 19 |
+
+Dotyk włącza się tak jak w oryginalnym yoRadio, linią `#define TS_MODEL TS_MODEL_XPT2046` w
+[`myoptions.h`](YORADIO_PICO2W/myoptions.h) (domyślnie włączony). Wyłączenie: `//` na początku tej linii i ponowna
+kompilacja. Bez podłączonego dotyku radio działa normalnie.
+
+Stuknięcie = start/stop (na liście wybór stacji), przeciągnięcie w poziomie = głośność, w pionie = lista stacji, przytrzymanie
+ponad 1 s = lista stacji ↔ odtwarzacz. Jeśli punkt dotyku wypada po przekątnej, przełącz na stronie WWW „Flip touch”: ma być
+ustawione tak samo jak „Flip screen”.
 
 Dotyk pojemnościowy I2C (FT6X36 / GT911 / CST816) korzystałby z magistrali I2C0 pamięci EEPROM: SDA GP4, SCL GP5.
 

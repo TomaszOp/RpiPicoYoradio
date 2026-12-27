@@ -97,6 +97,10 @@ WebSocket. `netserver.loop()` działa tylko z `loop()` (`NETSERVER_LOOP1`), a wy
 `DspTask` rysuje na ILI9341 przez Adafruit GFX i SPI0. Inne zadania też wysyłają polecenia do ekranu (podświetlenie, obrót,
 inwersja), dlatego `PicoILI9341` zajmuje mutex na czas każdej transmisji.
 
+Dotyk XPT2046 jest na tym samym SPI0. Czyta go `loop()` przez `PicoXPT2046` (`src/pico/pico_touch.h`), który bierze mutex ekranu bez
+czekania: gdy ekran rysuje, odczyt jest pomijany i powtarza się po 20 ms. Czekanie podniosłoby priorytet `DspTask` ponad zadanie
+`audio`. Gdy T_IRQ jest w stanie wysokim (nikt nie dotyka), SPI nie jest używane.
+
 ### Karta SD
 
 `core/sdmanager.cpp` używa `fs::SDFS` w stylu arduino-esp32, dostarczanego przez `pico_compat/src/sd_compat.*` na bazie SdFat,
@@ -159,6 +163,7 @@ diff -r YORADIO_ESP32-S3-Touch-LCD-1.54/src YORADIO_PICO2W/src
 | `core/sdmanager.cpp` | `picoGetNextFileName()` zamiast `File::getNextFileName()` | tej metody nie ma w arduino-pico |
 | `core/netserver.cpp`, `core/netserver.h` | `websocket` jest typu `PicoAsyncWebSocket`; `const AsyncWebParameter*`; odnośnik w stopce | bezpieczeństwo między zadaniami; API ESPAsyncWebServer 3.x; odnośnik do tego repozytorium |
 | `core/telnet.cpp` | `WiFiClient::clear()` tylko na ESP32 | tej metody nie ma w arduino-pico |
+| `core/touchscreen.cpp` | na RP2040 z ILI9341 obiekt dotyku to `PicoXPT2046` | wspólne SPI0 z ekranem |
 | `displays/displayILI9341.h`, `.cpp` | `yoDisplay` to `PicoILI9341`; opcjonalne `TFT_SPI_FREQ` | mutex ekranu; regulowana szybkość SPI |
 | `displays/conf/displayILI9341conf.h` | przewijanie co 60 ms z podwójnym krokiem; `TITLE2_NO_SCROLL` | mniej rysowania na rdzeniu 1 |
 | `displays/widgets/widgets.cpp` | czas przewijania 0 oznacza „nie przewijaj” | potrzebne dla `TITLE2_NO_SCROLL` |
@@ -172,6 +177,7 @@ diff -r YORADIO_ESP32-S3-Touch-LCD-1.54/src YORADIO_PICO2W/src
 | `platformio.ini` | środowiska, wersje bibliotek, flagi kompilacji |
 | `src/pico/pico_board.cpp` | funkcja startowa płytki, podświetlenie, piny SD i EEPROM dla `pico_compat` |
 | `src/pico/pico_ili9341.h` | Adafruit_ILI9341 z mutexem rekurencyjnym |
+| `src/pico/pico_touch.h` | XPT2046 pod mutexem ekranu, T_IRQ, jedna kalibracja dla obu ustawień „Flip touch” |
 | `src/yoEncoder/yoEncoder_pico.*` | enkoder próbkowany timerem sprzętowym, to samo API co `yoEncoder` |
 | `src/audioI2S/Audio.h` | dołącza `pico_audio` zamiast ESP32-audioI2S |
 | `src/AsyncWebServer/ESPAsyncWebServer.h` | dołącza zewnętrzną bibliotekę i definiuje `PicoAsyncWebSocket` |
@@ -224,7 +230,7 @@ Pliki w `data/www` są spakowane gzipem (oprócz `theme.css`): rozpakuj, zmień 
 | Start do „Ready!” po każdym włączeniu zasilania (poprawka W14) | działa |
 | „Największy blok” w `[usage]` | **kompiluje się, ale nie jest jeszcze potwierdzony na Pico** |
 | Pogoda, łączenie z drugą zapisaną siecią, gdy brakuje pierwszej | kod jest skompilowany; brak zapisanego wyniku testu |
-| Dotyk (XPT2046) | niewłączony; sam panel przeszedł test 05 |
+| Dotyk (XPT2046) | **kompiluje się, ale nie jest jeszcze potwierdzony w radiu na Pico**; sam panel przeszedł test 05 |
 | mDNS (`nazwa.local`) | zaślepka; użyj adresu IP |
 | Aktualizacja OTA | zaślepka; wgrywaj przez USB |
 | MQTT, DLNA | niekompilowane |
@@ -402,6 +408,9 @@ arm-none-eabi-addr2line -e .pio/build/pico2w_250mhz/firmware.elf -f -C <adres>
 | `NETSERVER_LOOP1` | `myoptions.h` | zdefiniowane | wymagane, patrz pułapki |
 | `WIFI_ATTEMPTS` | `myoptions.h` | 30 (15 s) | przy domyślnych 8 s radio przechodziło w tryb AP |
 | `TFT_SPI_FREQ` | `myoptions.h` | nieustawione (24 MHz) | zmniejsz przy słabym połączeniu ekranu |
+| `TS_MODEL` | `myoptions.h` | `TS_MODEL_XPT2046` | zakomentuj, aby skompilować bez dotyku |
+| `TS_IRQ` | `myoptions.h` | 14 | 255 = T_IRQ niepodłączony, dotyk jest wtedy czytany co 20 ms |
+| `TS_X_MIN` … `TS_Y_MAX` | `myoptions.h` | 365, 3600, 445, 3785 | kalibracja dotyku, zmierzona testem 05 (komenda `t`) |
 | `BRIGHTNESS_ONOFF`, `BRIGHTNESS_MAX_PERCENT` | `myoptions.h` | nieustawione | podświetlenie bez PWM; ograniczona jasność |
 | `PICO_ENC_SAMPLE_US` | flaga kompilacji | 2000 | 1000 dawało fałszywe kroki |
 | `PICO_COMPAT_SD`, `PICO_SD_SPI1` | `platformio.ini` | włączone | obsługa SD; muszą zostać w `platformio.ini`, biblioteka nie widzi `myoptions.h` |
@@ -428,7 +437,7 @@ arm-none-eabi-addr2line -e .pio/build/pico2w_250mhz/firmware.elf -f -C <adres>
 **Pomysły na dalsze prace**
 
 - Długi test (godziny) przy 250 MHz, z pomiarem temperatury, oraz test z routerem wyłączonym na 30 s.
-- Włączenie dotyku XPT2046. Test 05 wykazał, że wymaga opcji odwrócenia dotyku („flip touch”) w yoRadio.
+- Test dotyku XPT2046 w radiu: trafianie w rogach i dźwięk bez przerw podczas przeciągania.
 - Prawdziwe mDNS na LEAmDNS zamiast zaślepki.
 - MQTT: źródła są, ale nie są kompilowane.
 - Dekoder FLAC z arduino-audio-tools; najpierw sprawdzić procesor i RAM.

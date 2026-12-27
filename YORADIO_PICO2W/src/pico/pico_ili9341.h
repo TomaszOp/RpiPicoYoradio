@@ -49,11 +49,14 @@ class PicoILI9341 : public Adafruit_ILI9341 {
         unlock();
     }
 
-  private:
-    SemaphoreHandle_t _mux = nullptr;
+    // Publiczne dla dotyku na tym samym SPI (pico_touch.h)
     void lock() {
         if (!_mux) { _mux = xSemaphoreCreateRecursiveMutex(); } // pierwsze użycie w setup() (display.init)
         xSemaphoreTakeRecursive(_mux, portMAX_DELAY);
     }
+    bool tryLock() { return _mux && xSemaphoreTakeRecursive(_mux, 0) == pdTRUE; } // bez czekania
     void unlock() { xSemaphoreGiveRecursive(_mux); }
+
+  private:
+    SemaphoreHandle_t _mux = nullptr;
 };

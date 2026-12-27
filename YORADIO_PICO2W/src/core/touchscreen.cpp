@@ -31,8 +31,13 @@
         #ifdef TS_SPIPINS
 SPIClass TSSPI(HSPI);
         #endif
-        #include "../Touch/XPT2046/XPT2046_Touchscreen.h"
+        #if defined(ARDUINO_ARCH_RP2040) && DSP_MODEL == DSP_ILI9341
+            #include "../pico/pico_touch.h" // PICO: odczyt pod blokadą ekranu (wspólne SPI0), T_IRQ
+PicoXPT2046 ts(TS_CS);
+        #else
+            #include "../Touch/XPT2046/XPT2046_Touchscreen.h"
 XPT2046_Touchscreen ts(TS_CS);
+        #endif
 typedef TS_Point    TSPoint;
     #elif TS_MODEL == TS_MODEL_GT911
         #include "../Touch/GT911/TAMC_GT911.h"

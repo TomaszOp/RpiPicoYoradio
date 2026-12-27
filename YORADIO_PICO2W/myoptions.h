@@ -1,5 +1,5 @@
 /* myoptions.h – yoRadio na Raspberry Pi Pico 2 W (projekt.md, etap 11).
-   Etap 11: WWW + radio + ustawienia; etap 12: ekran ILI9341 (bez dotyku). Dotyk, przyciski, SD, IR, mDNS – później. */
+   Etap 11: WWW + radio + ustawienia; etap 12: ekran ILI9341; potem SD, enkoder, IR i dotyk. Przyciski, mDNS – później. */
 #ifndef myoptions_h
 #define myoptions_h
 
@@ -11,12 +11,12 @@
 /* OTA: brak w wersji Pico (ustalenie 2026-11-27) */
 #define USE_OTA false
 
-/*----- Ekran (etap 12, 2026-11-30): ILI9341 320x240 SPI, na razie bez dotyku (projekt.md, „Mapa pinów”) -----*/
+/*----- Ekran (etap 12, 2026-11-30): ILI9341 320x240 SPI (projekt.md, „Mapa pinów”) -----*/
 #define DSP_MODEL DSP_ILI9341
 /* SPI0 – piny ustawiane przed SPI.begin() w src/pico/pico_board.cpp (yoradio_on_setup) */
 #define TFT_SCK        18
 #define TFT_MOSI       19
-#define TFT_MISO       16 /* nieużywany przez ekran; zarezerwowany dla dotyku XPT2046 */
+#define TFT_MISO       16 /* nieużywany przez ekran, potrzebny dla dotyku XPT2046 (T_DO) */
 #define TFT_CS         17
 #define TFT_DC         20
 #define TFT_RST        21
@@ -36,6 +36,18 @@
 /* PICO: opcjonalnie wolniejsze SPI ekranu i ograniczenie podświetlenia (próba 2026-12-01, wyłączone na życzenie):
    #define TFT_SPI_FREQ           12000000   // Hz; Adafruit_ILI9341 na RP2040 domyślnie 24 MHz
    #define BRIGHTNESS_MAX_PERCENT 50         // 100 % jasności w yoRadio = 50 % wypełnienia PWM */
+
+/*----- Dotyk XPT2046 modułu ILI9341 (2026-12-27), włączany jak w oryginalnym yoRadio: linią TS_MODEL.
+   Wyłączenie: // na początku linii TS_MODEL i ponowna kompilacja. Wspólne SPI0 z ekranem: T_CLK GP18, T_DIN GP19, T_DO GP16.
+   Punkt po przekątnej = na stronie WWW przełączyć „Flip touch” (ma być ustawione tak samo jak „Flip screen”). -----*/
+#define TS_MODEL TS_MODEL_XPT2046
+#define TS_CS  15 /* T_CS */
+#define TS_IRQ 14 /* T_IRQ: bez dotknięcia SPI nie jest używane; 255 = niepodłączony (odczyt co 20 ms) */
+/* Kalibracja panelu (test 05, komenda t, 2026-11-28); pasuje do obu ustawień „Flip touch” */
+#define TS_X_MIN 365
+#define TS_X_MAX 3600
+#define TS_Y_MIN 445
+#define TS_Y_MAX 3785
 
 /*----- I2S -> MAX98357A (projekt.md, „Mapa pinów”: LRC = BCLK+1) -----*/
 #define I2S_DOUT 8
